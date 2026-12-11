@@ -135,8 +135,9 @@ function loadInnerReporter(name, projectRoot) {
   const parent = module.parent || require.main;
   const bundled = BUNDLED_REPORTERS[name];
   if (parent && bundled) attempts.push(() => parent.require(bundled));
-  // Cypress 16.4 and later build these into their start bundle and delete the
-  // files, so a copy the project installs is the next place to look.
+  // Cypress 16.4 builds these into its start bundle and deletes the files
+  // (16.5.0 lets reporters require them again), so a copy the project
+  // installs is the next place to look.
   if (projectRoot && bundled)
     attempts.push(() => requireFromProject(bundled, projectRoot));
   if (parent && MOCHA_REPORTERS.has(name)) {
@@ -164,7 +165,7 @@ function requireFromProject(packageName, projectRoot) {
     file = require.resolve(packageName, { paths: [projectRoot] });
   } catch {
     throw new Error(
-      `Cypress 16.4 and later no longer let other reporters load their built-in copy. Add ${packageName} to the project's devDependencies to get its reports in cypress-mcp runs.`,
+      `Cypress 16.4 does not let other reporters load its built-in copy (16.5.0 fixes it). Add ${packageName} to the project's devDependencies, or upgrade Cypress, to get its reports in cypress-mcp runs.`,
     );
   }
   return require(file);
