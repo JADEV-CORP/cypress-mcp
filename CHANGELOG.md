@@ -11,6 +11,7 @@
 
 - Project setup refuses config paths that resolve outside the project, including during a dry run.
 - `cypress-mcp init --help` lists Kiro.
+- The README and the run's note say `mocha-junit-reporter` or `mocha-teamcity-reporter` is only needed in the project on Cypress 16.4: Cypress 16.5.0 lets reporters load its built-in copy again ([cypress-io/cypress#35552](https://github.com/cypress-io/cypress/issues/35552)).
 
 ### Maintenance
 
