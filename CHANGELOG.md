@@ -1,10 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-11)
 
-- `cypress-mcp init` detects Kiro projects and can write their workspace MCP configuration.
-- `cypress-mcp init --client roo` writes `.roo/mcp.json` for Roo Code, and `init` detects projects with a `.roo/` folder.
+### New
+
+- `cypress-mcp init` detects Kiro projects and can write their workspace MCP configuration (thanks @Daytonrad).
+- `cypress-mcp init --client roo` writes `.roo/mcp.json` for Roo Code, and `init` detects projects with a `.roo/` folder (thanks @Aadithya-kl).
+
+### Fixes
+
 - Project setup refuses config paths that resolve outside the project, including during a dry run.
+- `cypress-mcp init --help` lists Kiro.
+
+### Maintenance
+
+- Development dependencies updated, including cross-spawn 7.1.2 and minimatch 11.0.10 for GHSA-m6qr-m48x-3xhh and GHSA-3924-r96c-gp9w. Neither package is part of the published bundle, so earlier releases are not affected.
 
 ## 0.5.3 (2026-11-25)
 
