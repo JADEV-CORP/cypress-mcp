@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { runCommand, type CliIo } from "../../src/cli.js";
+import { CLI_USAGE, runCommand, type CliIo } from "../../src/cli.js";
+import { OUTSIDE_CLIENTS, PROJECT_CLIENTS } from "../../src/setup/clients.js";
 
 function io(interactive: boolean): { io: CliIo; out: string[]; err: string[] } {
   const out: string[] = [];
@@ -44,6 +45,16 @@ describe("cypress-mcp without a command", () => {
       undefined,
     );
     expect(client.err).toEqual([]);
+  });
+});
+
+describe("cypress-mcp init --help", () => {
+  it("names every client init can set up", () => {
+    for (const id of [...PROJECT_CLIENTS, ...OUTSIDE_CLIENTS]) {
+      // A whole name: "vscode" must not pass because "vscode-legacy" is listed.
+      expect(CLI_USAGE).toMatch(new RegExp(`(?<![\\w-])${id}(?![\\w-])`));
+    }
+    expect(CLI_USAGE).toContain(".kiro");
   });
 });
 
