@@ -170,11 +170,12 @@ async function runChecks(ctx: ToolContext, launch: boolean): Promise<Check[]> {
   try {
     const binary = await ctx.processManager.resolveBinary();
     binaryFound = true;
-    checks.push({
-      check: "Cypress package",
-      status: "ok",
-      detail: normalizePath(path.relative(config.projectRoot, binary)),
-    });
+    checks.push(
+      packageCheck(
+        normalizePath(path.relative(config.projectRoot, binary)),
+        await ctx.processManager.cypressVersion(),
+      ),
+    );
   } catch {
     checks.push({
       check: "Cypress package",
@@ -327,6 +328,23 @@ async function runtimeChecks(
     ];
   }
   return [plain.check];
+}
+
+/** The oldest Cypress major the end-to-end suite runs on. */
+const OLDEST_TESTED_CYPRESS = 14;
+
+/** The installed package, with a warning when its major predates the tested range. */
+export function packageCheck(binary: string, version: string): Check {
+  const check = "Cypress package";
+  const major = Number.parseInt(version, 10);
+  if (Number.isInteger(major) && major < OLDEST_TESTED_CYPRESS) {
+    return {
+      check,
+      status: "warn",
+      detail: `${binary} (${version}). Cypress ${OLDEST_TESTED_CYPRESS} is the oldest version cypress-mcp is tested on; runs may fail or miss failure context. Upgrade Cypress if they do.`,
+    };
+  }
+  return { check, status: "ok", detail: `${binary} (${version})` };
 }
 
 /**

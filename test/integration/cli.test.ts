@@ -254,7 +254,9 @@ describe("cypress-mcp doctor", () => {
       expect(missing.stdout).toContain(
         `fail Cypress binary: Cypress 16.3.0 binary not installed in ${path.join(empty, "16.3.0", binary)}. Run: npx cypress install. MCP clients may not pass CYPRESS_CACHE_FOLDER to the server, so set it in the client's env for this server if the binary lives elsewhere.\n`,
       );
-      expect(missing.stdout).toContain("ok   Cypress package: ");
+      expect(missing.stdout).toContain(
+        "ok   Cypress package: node_modules/cypress/bin/cypress (16.3.0)\n",
+      );
 
       const nowhere = path.join(root, "nowhere", "Cypress");
       const runBinary = cli(["doctor", "--quick"], root, { CYPRESS_RUN_BINARY: nowhere });

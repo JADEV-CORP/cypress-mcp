@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- `cypress_doctor` and `cypress-mcp doctor` show the installed Cypress version and warn when it is older than 14, the oldest version CI tests.
+
 ## 0.6.0 (2026-12-11)
 
 ### New
