@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Docs
+
+- The README and the skill point at Cypress Cloud MCP's new `cypress_get_test` for a failing test's history. The tool name check covers it.
+
 ## 0.6.0 (2026-12-11)
 
 ### New
