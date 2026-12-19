@@ -498,7 +498,7 @@ cypress-mcp runs tests on your machine. [Cypress Cloud MCP](https://docs.cypress
 }
 ```
 
-When a recorded run fails, the next actions point the agent at Cloud MCP's `cypress_get_failed_tests` with that URL, for Test Replay links and history.
+When a recorded run fails, the next actions point the agent at Cloud MCP's `cypress_get_failed_tests` with that URL, for errors and Test Replay links. Cloud MCP's `cypress_get_test` adds a test's history: whether it also fails on the default branch, and its failure and flaky rates.
 
 **Setup.** Recording needs a `projectId` (read from your Cypress config, `CYPRESS_PROJECT_ID`, or `cypress-mcp.config.json`) and a record key. The key goes in the server environment, never in a tool call, so it never passes through the agent:
 

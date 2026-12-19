@@ -15,6 +15,7 @@ const CLOUD_MCP_TOOLS = [
   "cypress_get_runs",
   "cypress_get_specs",
   "cypress_get_tests",
+  "cypress_get_test",
   "cypress_get_failed_tests",
   "cypress_get_flaky_tests",
   "cypress_get_test_screenshots",
