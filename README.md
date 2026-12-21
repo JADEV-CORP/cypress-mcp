@@ -389,7 +389,7 @@ Four tools by default. Every tool definition an agent loads costs context, so th
 | `cypress_run` | Run Cypress headless, in one launch: every spec of the project when `spec` is left out, a spec, `path:line` for the test (or describe block) at that line, a glob such as `cypress/e2e/**/*.cy.ts`, or a list. `testName` filters by title, `repeat: n` runs the selected tests n times to prove a flaky fix, `component: true` runs component tests, `project` picks a project in a monorepo. Returns per failure `file:line`, the error, the screenshot and the page context, the flaky tests, and a `runId`. Passing tests are listed with `verbose: true`. A `testName` or `path:line` that hits a skipped test returns status `skipped`. |
 | `cypress_get_failure` | Inspect a run by `runId`. `view: "failures"` (default): each failure with a source excerpt, the diff and the stack. `"page"`: the page at one failure (DOM/ARIA outline, URL, console errors, failed requests, Cypress command log, similar selectors). `"tests"`: every test and its state. `"screenshots"`: the screenshot of each failure's last attempt (`attempts: true` adds the earlier retries). `"output"`: the end of Cypress's stdout and stderr. `image: true` adds the screenshots as images, 1,000 px wide. |
 | `cypress_list_specs` | Spec files and their test counts, read statically. `titles: true` adds each test's full title. In a monorepo, every project's specs. |
-| `cypress_doctor` | Checks the config (and that it loads through the failure context wrapper), the Cypress package and its binary, specs, support file and Cloud settings. Starts Cypress once (about 15 s) unless `quick: true`. |
+| `cypress_doctor` | Checks the config (and that it loads through the failure context wrapper), the Cypress package (with a warning below Cypress 14) and its binary, specs, support file and Cloud settings. Starts Cypress once (about 15 s) unless `quick: true`. |
 
 Optional groups, with `--caps <group>[,<group>]`, `--caps=all`, or the `CYPRESS_MCP_CAPS` environment variable:
 
@@ -547,7 +547,7 @@ Env values passed to `cypress_run` (`env`) or the CLI (`--env`) reach your tests
 
 ## Supported Versions
 
-- Cypress 14.x to 16.x. CI runs the end-to-end suite on Cypress 14 and on the latest release, on Linux and Windows, with JavaScript, TypeScript (ES module and CommonJS) and `.mjs` configs. Older versions are not tested.
+- Cypress 14.x to 16.x. CI runs the end-to-end suite on Cypress 14 and on the latest release, on Linux and Windows, with JavaScript, TypeScript (ES module and CommonJS) and `.mjs` configs. Older versions are not tested, and `cypress_doctor` warns on them.
 - Component tests (`component: true`) use the same wrapper and runtime; they are covered by unit tests, not yet by an end-to-end run against a dev server.
 - Node.js 22.12+ (Node 18 and 20 are end of life)
 - Windows, macOS, Linux
