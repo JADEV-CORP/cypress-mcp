@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### New
+
+- `cypress_doctor` and `cypress-mcp doctor` show the installed Cypress version and warn when it is older than 14, the oldest version CI tests.
+
 ### Docs
 
 - The README and the skill point at Cypress Cloud MCP's new `cypress_get_test` for a failing test's history. The tool name check covers it.
