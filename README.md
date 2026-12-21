@@ -52,6 +52,7 @@ FAIL cypress/e2e/checkout.cy.js "Checkout logs in with valid credentials": 1 fai
 
 - Node.js 22.12 or newer.
 - Cypress installed in the project: `npm install --save-dev cypress`. cypress-mcp runs the project's own Cypress and never downloads one.
+- The Cypress binary, which Cypress's install script downloads. Package managers that skip dependency scripts leave the package without it: pnpm 10 until you run `pnpm approve-builds`, Bun without `cypress` in `trustedDependencies`, and `npm install --ignore-scripts`. Run `npx cypress install` once, or allow the script so CI installs get the binary too. `cypress_doctor {quick: true}` reports a missing binary.
 - Nothing else. Running one test (`testName`, `path:line`) works without [`@cypress/grep`](https://github.com/cypress-io/cypress/tree/develop/npm/grep); it is only needed when failure context is off.
 
 ## Setup
