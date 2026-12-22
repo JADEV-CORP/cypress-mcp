@@ -59,6 +59,9 @@ describe("runNextActions", () => {
       'cypress_get_failure {"runId":"run_3"} for source excerpts, diffs and stacks',
     );
     expect(failed).toContain(`Cypress Cloud MCP: cypress_get_failed_tests for ${runUrl}`);
+    expect(failed).toContain(
+      `Cypress Cloud MCP: cypress_get_test with history for ${runUrl}, to tell a new failure from one that also fails on the default branch`,
+    );
 
     const flaky = actions(
       completed({
