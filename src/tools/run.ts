@@ -397,7 +397,10 @@ export function runNextActions(
   // Test Replay and history across runs.
   const runUrl = result.cloud?.runUrl;
   if (runUrl && result.stats.failing > 0) {
-    actions.push(`Cypress Cloud MCP: cypress_get_failed_tests for ${runUrl}`);
+    actions.push(
+      `Cypress Cloud MCP: cypress_get_failed_tests for ${runUrl}`,
+      `Cypress Cloud MCP: cypress_get_test with history for ${runUrl}, to tell a new failure from one that also fails on the default branch`,
+    );
   }
   if (runUrl && result.stats.flaky > 0) {
     actions.push(`Cypress Cloud MCP: cypress_get_flaky_tests for ${runUrl}`);

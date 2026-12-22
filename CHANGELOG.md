@@ -5,6 +5,7 @@
 ### New
 
 - `cypress_doctor` and `cypress-mcp doctor` show the installed Cypress version and warn when it is older than 14, the oldest version CI tests.
+- A failing recorded run's next actions also point at Cypress Cloud MCP's `cypress_get_test` with history, to tell a new failure from one that also fails on the default branch.
 
 ### Docs
 
