@@ -1,10 +1,12 @@
 # cypress-mcp
 
 [![npm version](https://img.shields.io/npm/v/cypress-mcp.svg)](https://www.npmjs.com/package/cypress-mcp)
-[![npm downloads](https://img.shields.io/npm/dm/cypress-mcp.svg)](https://www.npmjs.com/package/cypress-mcp)
+[![Total downloads](https://img.shields.io/npm/dt/cypress-mcp.svg?label=total%20downloads&color=blue)](https://www.npmjs.com/package/cypress-mcp)
+[![Downloads per month](https://img.shields.io/npm/dm/cypress-mcp.svg?label=downloads&color=blue)](https://www.npmjs.com/package/cypress-mcp)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![CI](https://github.com/JADEV-CORP/cypress-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/JADEV-CORP/cypress-mcp/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](https://nodejs.org)
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-listed-blue.svg)](https://registry.modelcontextprotocol.io/v0.1/servers?search=com.jadev-corp/cypress-mcp)
 
 MCP server and CLI that let AI coding agents run and debug Cypress tests.
 
