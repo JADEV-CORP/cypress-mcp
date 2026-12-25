@@ -29,6 +29,31 @@ describe("server.json for the MCP Registry", () => {
   });
 });
 
+// Installed from this repository by Claude Code and Codex: `plugin/` holds the
+// server entry and the skill. A copy, because installers copy only that folder.
+describe("the plugin", () => {
+  const read = (file: string): Record<string, unknown> =>
+    JSON.parse(readFileSync(file, "utf-8")) as Record<string, unknown>;
+
+  it("starts the released version of this package", () => {
+    for (const client of ["claude", "codex"]) {
+      const manifest = read(`plugin/.${client}-plugin/plugin.json`);
+      expect(manifest["version"], client).toBe(pkg.version);
+      const { mcpServers } =
+        client === "claude" ? manifest : read("plugin/.codex-plugin/.mcp.json");
+      expect(mcpServers, client).toMatchObject({
+        cypress: { command: "npx", args: ["-y", `${pkg.name}@${pkg.version}`] },
+      });
+    }
+  });
+
+  it("has the same skill as the npm package", () => {
+    expect(readFileSync("plugin/skills/cypress-testing/SKILL.md", "utf-8")).toBe(
+      readFileSync("skill/SKILL.md", "utf-8"),
+    );
+  });
+});
+
 // Since 0.3.0 every dependency is bundled into dist/index.js, so that
 // `npx -y cypress-mcp` installs one package and starts within the startup
 // timeouts of MCP clients (Codex: 10 s). Needs `npm run build` first.

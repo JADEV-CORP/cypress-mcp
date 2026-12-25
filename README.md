@@ -61,7 +61,21 @@ FAIL cypress/e2e/checkout.cy.js "Checkout logs in with valid credentials": 1 fai
 
 ## Setup
 
-Every client starts the same command:
+In Claude Code and Codex, the plugin adds the server and its skill in one step, with no path to set:
+
+```bash
+# Claude Code
+claude plugin marketplace add JADEV-CORP/cypress-mcp
+claude plugin install cypress-mcp@cypress-mcp
+
+# Codex
+codex plugin marketplace add JADEV-CORP/cypress-mcp
+codex plugin add cypress-mcp@cypress-mcp
+```
+
+Start the client in the folder that holds `cypress.config.*`, or above it in a monorepo. If the server is already set up by hand, remove that entry first, or the agent sees every tool twice.
+
+Every other client starts the same command:
 
 ```bash
 npx -y cypress-mcp --cwd /path/to/your/project
@@ -104,6 +118,8 @@ Claude Desktop, Cursor, Windsurf (Devin Desktop), JetBrains AI Assistant and the
 
 ### Claude Code
 
+The plugin above is the short way. To set up the server alone:
+
 ```bash
 claude mcp add --transport stdio --scope project cypress -- npx -y cypress-mcp
 ```
@@ -142,6 +158,8 @@ Edit `claude_desktop_config.json` (macOS `~/Library/Application Support/Claude/`
 Source: [Connect to local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
 
 ### Codex CLI
+
+The plugin above sets the timeouts too. To set up the server alone:
 
 ```bash
 codex mcp add cypress -- npx -y cypress-mcp --cwd /path/to/your/project
@@ -390,7 +408,7 @@ Four tools by default. Every tool definition an agent loads costs context, so th
 
 | Tool | What it does |
 |------|-------------|
-| `cypress_run` | Run Cypress headless, in one launch: every spec of the project when `spec` is left out, a spec, `path:line` for the test (or describe block) at that line, a glob such as `cypress/e2e/**/*.cy.ts`, or a list. `testName` filters by title, `repeat: n` runs the selected tests n times to prove a flaky fix, `component: true` runs component tests, `project` picks a project in a monorepo. Returns per failure `file:line`, the error, the screenshot and the page context, the flaky tests, and a `runId`. Passing tests are listed with `verbose: true`. A `testName` or `path:line` that hits a skipped test returns status `skipped`. |
+| `cypress_run` | Run Cypress headless, in one launch: every spec of the project when `spec` is left out, a spec, `path:line` for the test (or describe block) at that line, a glob such as `cypress/e2e/**/*.cy.ts`, or a list. `testName` filters by title, `rerunFailed: runId` runs only the tests that failed in that run, `changed: "HEAD"` only the specs your git changes affect (see [After a fix](#after-a-fix)), `repeat: n` runs the selected tests n times to prove a flaky fix, `component: true` runs component tests, `project` picks a project in a monorepo. Returns per failure `file:line`, the error, the screenshot and the page context, the flaky tests, and a `runId`. Passing tests are listed with `verbose: true`. A `testName` or `path:line` that hits a skipped test returns status `skipped`. |
 | `cypress_get_failure` | Inspect a run by `runId`. `view: "failures"` (default): each failure with a source excerpt, the diff and the stack. `"page"`: the page at one failure (DOM/ARIA outline, URL, console errors, failed requests, Cypress command log, similar selectors). `"tests"`: every test and its state. `"screenshots"`: the screenshot of each failure's last attempt (`attempts: true` adds the earlier retries). `"output"`: the end of Cypress's stdout and stderr. `image: true` adds the screenshots as images, 1,000 px wide. |
 | `cypress_list_specs` | Spec files and their test counts, read statically. `titles: true` adds each test's full title. In a monorepo, every project's specs. |
 | `cypress_doctor` | Checks the config (and that it loads through the failure context wrapper), the Cypress package (with a warning below Cypress 14) and its binary, specs, support file and Cloud settings. Starts Cypress once (about 15 s) unless `quick: true`. |
@@ -419,6 +437,25 @@ Everything in the page context comes from the app under test, and so do parts of
 The runtime masks secrets before they leave the browser, as `***`: query and fragment values in URLs whose key looks secret (`token`, `key`, `sig`, `code`...) or whose value looks like a token, form fields named like a token, key or one-time code, JWTs and `Bearer` credentials in console text and the command log. Short values such as `page=2` stay readable.
 
 If Cypress cannot load the project's config through the wrapper, the run is repeated once with the plain config and the result says so; later runs of that server skip the wrapper. Set `"failureContext": false` in `cypress-mcp.config.json` to always run the plain config (then `testName` needs `@cypress/grep`, and `repeat` is not available).
+
+### After a fix
+
+`cypress_run {rerunFailed: "run_1"}` runs the failed tests of that run again, with the same browser, env values and timeout. When a hook failed or a spec did not compile, no title can repeat that, so the whole spec runs. Every run also compares each test with the last time it ran in this project, and names what changed:
+
+```
+FAIL cypress/e2e/checkout.cy.js (2 tests): 1 failed, 1 passed in 4.1s (run_2)
+fixed since the last run: "Checkout adds one item to the cart"
+```
+
+`cypress_run {changed: "HEAD"}` runs only the specs that your uncommitted changes affect, new files included. `{changed: "main"}` takes everything since the branch left `main`. A spec is affected when it changed, when it imports a changed file (through page objects, helpers and path aliases), when it loads a changed fixture, or when it is named like the changed file (`Cart.tsx` and `cart.cy.ts`). A change to the support file or the Cypress config affects every spec.
+
+An end-to-end spec reaches the app through the browser, not through an import, so some changes cannot be linked to a spec. The result names those files instead of calling them tested.
+
+The last result of each test is kept in `node_modules/.cache/cypress-mcp/last-results.json`: spec paths, test titles and the names of env values, never the values.
+
+### When the app is not running
+
+Cypress takes several seconds to find out that nothing answers at `baseUrl`. cypress-mcp checks first, and returns `APP_NOT_RUNNING` with the command that starts the app (`npm run dev`, `pnpm start`, whichever the project has). It only checks a `localhost` address written as plain text in the Cypress config or set with `CYPRESS_BASE_URL`, and skips the check when the config looks like it starts the app itself. Set `"serverCheck": false` in `cypress-mcp.config.json` to turn it off.
 
 ### Monorepos
 
@@ -460,12 +497,15 @@ npx cypress-mcp run                                       # every spec of the pr
 npx cypress-mcp run cypress/e2e/checkout.cy.js
 npx cypress-mcp run cypress/e2e/checkout.cy.js:10 --repeat 5   # the test at line 10, five times
 npx cypress-mcp run cypress/e2e/login.cy.js cypress/e2e/cart.cy.js --test "guest"
+npx cypress-mcp run --failed                              # only what failed in the last run
+npx cypress-mcp run --changed                             # only the specs your uncommitted changes affect
+npx cypress-mcp run --since main                          # the same, for the whole branch
 npx cypress-mcp run "cypress/e2e/**/*.cy.js" --json        # the full result as JSON, with excerpts and stacks
 npx cypress-mcp list --titles                             # specs and test titles, nothing runs
 npx cypress-mcp doctor --quick                            # check the setup in a second
 ```
 
-The output is the same text as the MCP tools, with absolute screenshot paths. Exit codes: `run` 0 when every test passed, 1 when a test failed or the run did not complete (compile error, timeout, no test matched); `doctor` 0 when healthy, 1 when a check failed; 2 for bad arguments, a missing spec or Cypress, or an unknown command. Run without a command in a terminal, cypress-mcp says it is an MCP server and how to add it to a client. Other options: `--component`, `--project <dir>`, `--browser <name>`, `--headed`, `--timeout <ms>`, `--env key=value` (repeatable), `--cwd <dir>`, `--verbose`. `npx cypress-mcp --help` lists them.
+The output is the same text as the MCP tools, with absolute screenshot paths. Exit codes: `run` 0 when every test passed or there was nothing to run, 1 when a test failed, the run did not complete (compile error, timeout, no test matched) or no spec could be linked to the changes; `doctor` 0 when healthy, 1 when a check failed; 2 for bad arguments, a missing spec or Cypress, an app that is not running, or an unknown command. Run without a command in a terminal, cypress-mcp says it is an MCP server and how to add it to a client. Other options: `--component`, `--project <dir>`, `--browser <name>`, `--headed`, `--timeout <ms>`, `--env key=value` (repeatable), `--cwd <dir>`, `--verbose`. `npx cypress-mcp --help` lists them.
 
 ## How It Works
 
@@ -538,6 +578,7 @@ Works out of the box for standard Cypress projects. For custom setups, create `c
   "supportFile": "support/e2e.ts",
   "titleFilterSupport": true,
   "failureContext": true,
+  "serverCheck": true,
   "screenshotsDir": "cypress/screenshots",
   "projectId": "abc123"
 }
@@ -546,6 +587,8 @@ Works out of the box for standard Cypress projects. For custom setups, create `c
 Every field is optional. Without `defaultBrowser`, no `--browser` flag is passed and Cypress uses the project's own browser setting. `defaultTimeout` (milliseconds, default 300000) is the per-run limit; keep your MCP client's tool timeout above it (see [Timeouts](#timeouts)).
 
 `failureContext` (default `true`) runs each run through the wrapper config described in [Failure context](#failure-context). With `false`, `testName` filters by test title through [`@cypress/grep`](https://github.com/cypress-io/cypress/tree/develop/npm/grep). It is detected automatically when the plugin is registered in your support file or config. The filter is passed with `--expose` on Cypress 15.10+ (where `@cypress/grep` 7 reads it) and with `--env` for older plugin versions.
+
+`serverCheck` (default `true`) checks that a local `baseUrl` answers before Cypress starts (see [When the app is not running](#when-the-app-is-not-running)).
 
 Env values passed to `cypress_run` (`env`) or the CLI (`--env`) reach your tests through `cy.env()` on Cypress 15.10+ and `Cypress.env()` on older versions. They are sent as one JSON argument, so commas, quotes and string types are preserved.
 

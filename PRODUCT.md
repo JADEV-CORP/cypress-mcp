@@ -12,7 +12,7 @@ The agent calls tools; cypress-mcp starts Cypress with the project's own config,
 
 | Area | Tools |
 |------|-------|
-| Default | `cypress_run` (specs, `path:line`, globs; `testName`, `repeat`, `component`, `project`), `cypress_get_failure` (a run's failures, page, tests, screenshots or output, by `runId`), `cypress_list_specs`, `cypress_doctor` |
+| Default | `cypress_run` (specs, `path:line`, globs; `testName`, `rerunFailed`, `changed`, `repeat`, `component`, `project`), `cypress_get_failure` (a run's failures, page, tests, screenshots or output, by `runId`), `cypress_list_specs`, `cypress_doctor` |
 | `--caps analyze` | `cypress_analyze_spec` |
 | `--caps config` | `cypress_get_config`, `cypress_get_env` |
 
@@ -52,6 +52,7 @@ Runs report progress per test to clients that ask for it, stop when the client c
 
 - **0.3.0, agent first.** Compact results with `structuredContent` and `outputSchema`, `runId` everywhere, server instructions, titles and annotations, four default tools, a bundled package, the CLI.
 - **0.4.0, failure context.** The page at each failure (DOM/ARIA outline, URL, console and network errors, command log, similar selectors) through a wrapper config in `node_modules/.cache`; the project's reporters kept; several specs per launch, `path:line`, `repeat`, component tests, monorepos; a screenshots folder per run; screenshots as resource links.
+- **0.8.0, the daily loop.** Run only what failed, with what is fixed and newly failing; only the specs git changes affect; a check that the app answers before Cypress starts; one plugin for Claude Code and Codex.
 - **Next.** Test Replay style step history, network bodies for failed requests, an MCPB bundle for Claude Desktop.
 
 ## License

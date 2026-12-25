@@ -1,0 +1,20 @@
+{
+  "name": "cypress-mcp",
+  "interface": {
+    "displayName": "cypress-mcp"
+  },
+  "plugins": [
+    {
+      "name": "cypress-mcp",
+      "source": {
+        "source": "local",
+        "path": "./plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

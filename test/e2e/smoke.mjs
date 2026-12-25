@@ -7,8 +7,9 @@
 //   npm install --prefix test/e2e --no-save cypress @cypress/grep typescript
 //   node test/e2e/smoke.mjs
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -169,6 +170,27 @@ try {
     assert.equal(rerun.data.stats.failing, 1, rerun.text);
   });
 
+  await check(
+    "rerunFailed runs only what failed, and says when it is fixed",
+    async () => {
+      const file = path.join(project, "cypress/e2e/fixable.cy.js");
+      const source = (n) =>
+        `describe("Fix", () => {\n  it("counts", () => { expect(${n}).to.equal(2); });\n  it("passes", () => {});\n});\n`;
+      fs.writeFileSync(file, source(1));
+      try {
+        const failed = await call("cypress_run", { spec: "cypress/e2e/fixable.cy.js" });
+        assert.equal(failed.data.stats.failing, 1, failed.text);
+        fs.writeFileSync(file, source(2));
+        const fixed = await call("cypress_run", { rerunFailed: failed.runId });
+        assert.equal(fixed.data.status, "passed", fixed.text);
+        assert.equal(fixed.data.stats.tests, 1, fixed.text);
+        assert.match(fixed.text, /fixed since the last run: "Fix counts"/);
+      } finally {
+        fs.rmSync(file, { force: true });
+      }
+    },
+  );
+
   await check("rejects a spec outside the project", async () => {
     const res = await call("cypress_run", { spec: "../smoke.mjs" });
     assert.equal(res.isError, true);
@@ -317,6 +339,38 @@ await check("the CLI prints the same result and exits 1 on a failure", async () 
   assert.equal(cli.status, 1, cli.stdout + cli.stderr);
   assert.match(cli.stdout, /^FAIL cypress\/e2e\/math & logic\.cy\.js: 1 failed, 3 passed, 1 flaky in /);
   assert.match(cli.stdout, /AssertionError: always wrong/);
+});
+
+await check("an app that is not running is reported before Cypress starts", async () => {
+  const app = http.createServer((_req, res) => res.end("<h1>Shop</h1>"));
+  await new Promise((resolve) => app.listen(0, "127.0.0.1", resolve));
+  const baseUrl = `http://localhost:${app.address().port}`;
+  // Not spawnSync: the app above answers from this process.
+  const run = () =>
+    new Promise((resolve) => {
+      const started = Date.now();
+      const args = [bin, "run", spec, "--test", "adds numbers", "--cwd", project];
+      const child = spawn(process.execPath, args, {
+        env: { ...env, CYPRESS_BASE_URL: baseUrl },
+      });
+      let output = "";
+      child.stdout.on("data", (chunk) => (output += chunk));
+      child.stderr.on("data", (chunk) => (output += chunk));
+      child.on("close", (status) =>
+        resolve({ status, output, ms: Date.now() - started }),
+      );
+    });
+
+  const up = await run();
+  assert.equal(up.status, 0, up.output);
+  await new Promise((resolve) => {
+    app.close(resolve);
+    app.closeAllConnections();
+  });
+  const down = await run();
+  assert.equal(down.status, 2, down.output);
+  assert.match(down.output, /APP_NOT_RUNNING: Nothing answers at http:\/\/localhost:/);
+  console.log(`    reported in ${down.ms} ms`);
 });
 
 // Config files in every module flavour, through the CLI: the wrapper must load

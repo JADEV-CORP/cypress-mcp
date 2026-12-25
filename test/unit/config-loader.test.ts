@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -230,6 +230,67 @@ describe("ConfigLoader", () => {
       );
 
       expect(config.specPattern).toEqual(["cypress/e2e/**/*.cy.{ts,js,tsx,jsx}"]);
+    });
+  });
+
+  describe("knows baseUrl only when the config settles it", () => {
+    async function baseUrlOf(files: Record<string, string>): Promise<string | undefined> {
+      const root = await fs.mkdtemp(path.join(os.tmpdir(), "cypress-mcp-base-"));
+      try {
+        for (const [file, text] of Object.entries(files)) {
+          await fs.writeFile(path.join(root, file), text);
+        }
+        return (await new ConfigLoader(root, logger).load()).baseUrl;
+      } finally {
+        await fs.rm(root, { recursive: true, force: true });
+      }
+    }
+    const e2e = (body: string, before = ""): Record<string, string> => ({
+      "cypress.config.js": `${before}\nmodule.exports = { e2e: { ${body} } };\n`,
+    });
+    const url = "http://localhost:3000";
+
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("reads the one plain value, whatever comments and strings say", async () => {
+      expect(await baseUrlOf(e2e(`baseUrl: "${url}", retries: 1`))).toBe(url);
+      expect(await baseUrlOf(e2e(`baseUrl: "${url}", // the baseUrl of dev\n`))).toBe(
+        url,
+      );
+      expect(
+        await baseUrlOf({
+          "cypress.config.js": 'const s = require("./shared");\nmodule.exports = s;\n',
+          "shared.js": `module.exports = { e2e: { baseUrl: "${url}" } };\n`,
+        }),
+      ).toBe(url);
+    });
+
+    it("gives up when it is computed, overridden or meant for something else", async () => {
+      for (const files of [
+        e2e(`baseUrl: process.env.URL || "${url}"`),
+        e2e("baseUrl: `http://localhost:${port}`"),
+        e2e(`baseUrl: "${url}", setupNodeEvents(on, config) { config.baseUrl = x; }`),
+        e2e(`env: { baseUrl: "${url}" }`),
+        { "cypress.config.js": `module.exports = { component: { baseUrl: "${url}" } };` },
+      ]) {
+        expect(await baseUrlOf(files), JSON.stringify(files)).toBeUndefined();
+      }
+    });
+
+    it("gives up when the config may start the app itself", async () => {
+      for (const start of [
+        'const { spawn } = require("node:child_process");',
+        "app.listen(3000);",
+        'const opts = { webServerCommands: { default: "nx serve shop" } };',
+      ]) {
+        expect(await baseUrlOf(e2e(`baseUrl: "${url}"`, start)), start).toBeUndefined();
+      }
+    });
+
+    it("lets CYPRESS_BASE_URL win, as Cypress does", async () => {
+      vi.stubEnv("CYPRESS_BASE_URL", "http://localhost:4000");
+      expect(await baseUrlOf(e2e(`baseUrl: "${url}"`))).toBe("http://localhost:4000");
+      expect(await baseUrlOf(e2e(""))).toBe("http://localhost:4000");
     });
   });
 

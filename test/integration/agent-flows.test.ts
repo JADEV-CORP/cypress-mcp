@@ -4,8 +4,10 @@
 // text agents read, structuredContent against each tool's outputSchema,
 // runIds, progress, cancellation, timeouts and the arguments passed to
 // Cypress. Needs `npm run build` first.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -81,6 +83,15 @@ async function waitFor(check: () => boolean, ms: number): Promise<boolean> {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   return check();
+}
+
+/** A port nothing listens on. */
+async function freePort(): Promise<number> {
+  const server = net.createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as net.AddressInfo;
+  await new Promise((resolve) => server.close(resolve));
+  return port;
 }
 
 beforeAll(async () => {
@@ -170,7 +181,7 @@ describe("cypress_run", () => {
       '   console: 1 error(s), first "Uncaught TypeError: session is undefined second line"',
       "   failed requests: 1, first POST http://localhost:3000/api/session 500",
       "</page data>",
-      `next: cypress_get_failure {"runId":"${runId}"} for source excerpts and stacks; view "page" with failure n for the page outline`,
+      `next: cypress_get_failure {"runId":"${runId}"} for source excerpts and stacks; view "page" with failure n for the page outline; after the fix, cypress_run {"rerunFailed":"${runId}"}`,
     ]);
     // Event lines are consumed, never shown to the agent.
     expect(text).not.toContain("@@cypress-mcp@@");
@@ -255,6 +266,155 @@ describe("cypress_run", () => {
     expect(text).toContain("Module not found: Error: Can't resolve './does-not-exist'");
     expect(text).not.toContain("Oops");
     expect(text).not.toContain("cypress_doctor");
+  });
+});
+
+describe("cypress_run after a fix", () => {
+  const CHECKOUT = "cypress/e2e/checkout.cy.js";
+  const ADDS = "Checkout adds one item to the cart";
+  const LOGS_IN = "Checkout logs in with valid credentials";
+  const SHOWS = "Checkout shows the cart page";
+
+  /** What an edit of the app would do to the fake Cypress's results. */
+  function edit(changes: { fixed?: string[]; broken?: string[] }): void {
+    fs.writeFileSync(
+      path.join(root, "fake-edits.json"),
+      JSON.stringify({ fixed: [], broken: [], ...changes }),
+    );
+  }
+  afterEach(() => fs.rmSync(path.join(root, "fake-edits.json"), { force: true }));
+
+  it("runs only what failed, with the same options, and says what is fixed and broken", async () => {
+    const first = await call("cypress_run", {
+      spec: [CHECKOUT, "cypress/e2e/pass.cy.js"],
+      env: { user: "a" },
+    });
+    expect(first.text).toContain(
+      `after the fix, cypress_run {"rerunFailed":"${first.structured.runId}"}`,
+    );
+
+    edit({ fixed: [ADDS] });
+    const again = await call("cypress_run", { rerunFailed: first.structured.runId });
+    expect(again.text).toMatch(
+      /^FAIL cypress\/e2e\/checkout\.cy\.js \(2 tests\): 1 failed, 1 passed in /,
+    );
+    expect(again.text).toContain(`\nfixed since the last run: "${ADDS}"\n`);
+    expect(again.structured.data).toMatchObject({
+      specs: [CHECKOUT],
+      titles: [ADDS, LOGS_IN],
+      comparison: { fixed: [ADDS], stillFailing: [LOGS_IN], newlyFailing: [] },
+    });
+    const args = runs().at(-1)!;
+    expect(args[args.indexOf("--env") + 1]).toBe('{"user":"a"}');
+
+    edit({ fixed: [ADDS, LOGS_IN], broken: [SHOWS] });
+    const whole = await call("cypress_run", { spec: CHECKOUT });
+    expect(whole.text).toContain(`fixed since the last run: "${LOGS_IN}"`);
+    expect(whole.text).toContain(`newly failing, passed the last time: "${SHOWS}"`);
+
+    edit({ fixed: [ADDS, LOGS_IN] });
+    const last = await call("cypress_run", { rerunFailed: "last", repeat: 2 });
+    expect(last.text).toMatch(
+      /^PASS cypress\/e2e\/checkout\.cy\.js "Checkout shows the cart page" x2: 2 passed/,
+    );
+
+    const nothing = await call("cypress_run", { rerunFailed: last.structured.runId });
+    expect(nothing.isError).toBe(false);
+    expect(nothing.text).toBe(
+      `NOTHING TO RUN: ${last.structured.runId} had no failed test: nothing to run again.`,
+    );
+    expect(nothing.structured.data["status"]).toBe("nothing_to_run");
+  });
+
+  it("runs the whole spec again when it did not compile", async () => {
+    const broken = await call("cypress_run", { spec: "cypress/e2e/broken.cy.js" });
+    const again = await call("cypress_run", { rerunFailed: broken.structured.runId });
+    expect(again.structured.data).toMatchObject({ errorKind: "compile" });
+    expect(again.text).toContain("so whole specs ran");
+  });
+
+  it("refuses arguments that pick other tests, and an unknown run", async () => {
+    for (const other of [{ spec: CHECKOUT }, { testName: "x" }, { changed: "HEAD" }]) {
+      const { structured } = await call("cypress_run", { rerunFailed: "last", ...other });
+      expect(structured.data["code"], JSON.stringify(other)).toBe("INVALID_ARGUMENT");
+    }
+    const unknown = await call("cypress_run", { rerunFailed: "run_999" });
+    expect(unknown.structured.data["code"]).toBe("RUN_NOT_FOUND");
+  });
+
+  it("runs the specs git changes affect and names what no spec imports", async () => {
+    const git = (...args: string[]): void => {
+      execFileSync(
+        "git",
+        [
+          "-c",
+          "user.name=t",
+          "-c",
+          "user.email=t@example.com",
+          "-c",
+          "commit.gpgsign=false",
+          ...args,
+        ],
+        { cwd: root, stdio: "pipe" },
+      );
+    };
+    fs.writeFileSync(path.join(root, ".gitignore"), "node_modules\n*.log\n*.json\n");
+    git("init", "-q");
+    git("add", ".");
+    git("commit", "-qm", "start");
+    const spec = path.join(root, "cypress/e2e/pass.cy.js");
+    const source = fs.readFileSync(spec, "utf-8");
+    try {
+      const clean = await call("cypress_run", { changed: "HEAD" });
+      expect(clean.text).toBe(
+        "NOTHING TO RUN: Nothing changed since HEAD: no spec to run.",
+      );
+
+      fs.writeFileSync(path.join(root, "app.js"), "// new\n");
+      const unlinked = await call("cypress_run", { changed: "HEAD" });
+      expect(unlinked.isError).toBe(false);
+      expect(unlinked.text).toContain("no spec imports app.js");
+      expect(unlinked.structured.nextActions).toHaveLength(1);
+      expect(runs()).toHaveLength(0);
+
+      fs.writeFileSync(spec, `${source}\n// edited\n`);
+      const run = await call("cypress_run", { changed: "HEAD" });
+      expect(run.structured.data).toMatchObject({
+        status: "passed",
+        specs: ["cypress/e2e/pass.cy.js"],
+      });
+      expect(run.text).toMatch(
+        /note: 2 files changed since HEAD, 1 of \d+ specs affected\n/,
+      );
+      expect(run.text).toContain("note: no spec imports app.js");
+    } finally {
+      fs.writeFileSync(spec, source);
+      for (const file of [".git", ".gitignore", "app.js"]) {
+        fs.rmSync(path.join(root, file), { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("says at once that the app is not running, without starting Cypress", async () => {
+    const config = path.join(root, "cypress.config.js");
+    const source = fs.readFileSync(config, "utf-8");
+    const port = await freePort();
+    fs.writeFileSync(
+      config,
+      source.replace("e2e: {", `e2e: { baseUrl: "http://localhost:${port}",`),
+    );
+    try {
+      const { isError, text, structured } = await call("cypress_run", {
+        spec: "cypress/e2e/pass.cy.js",
+      });
+      expect(isError).toBe(true);
+      expect(structured.data["code"]).toBe("APP_NOT_RUNNING");
+      expect(text).toContain(`Nothing answers at http://localhost:${port}`);
+      expect(text).toContain("Start the app in the background");
+      expect(runs()).toHaveLength(0);
+    } finally {
+      fs.writeFileSync(config, source);
+    }
   });
 });
 

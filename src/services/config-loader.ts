@@ -86,6 +86,7 @@ export class ConfigLoader {
 
     const configHints = await this.loadConfigHints(configFile);
 
+    const baseUrl = knownBaseUrl(configHints);
     const config: CypressMcpConfig = {
       projectRoot: normalizePath(this.projectRoot),
       cypressConfigFile: normalizePath(configFile),
@@ -113,6 +114,8 @@ export class ConfigLoader {
         serverConfig?.titleFilterSupport ??
         (await this.detectTitleFilterSupport(configFile, configHints.supportFile)),
       failureContext: serverConfig?.failureContext ?? DEFAULT_CONFIG.failureContext,
+      ...(baseUrl === undefined ? {} : { baseUrl }),
+      serverCheck: serverConfig?.serverCheck ?? DEFAULT_CONFIG.serverCheck,
       // Same precedence as Cypress itself: env var over config file
       projectId:
         serverConfig?.projectId ??
@@ -305,6 +308,33 @@ interface ConfigHints {
   readonly supportFile?: string | false;
   readonly screenshotsDir?: string;
   readonly downloadsDir?: string;
+  /** Every baseUrl set directly in an e2e object: its text, or null when computed */
+  readonly baseUrls?: readonly (string | null)[];
+  /** How often the code names baseUrl, wherever it is */
+  readonly baseUrlMentions?: number;
+  /** The code looks like it starts a server, so the app may not run yet */
+  readonly startsServer?: boolean;
+}
+
+/** Ways a config, or a file it imports, starts the app under test. */
+const STARTS_SERVER =
+  /child_process|execa|\bspawn|\bexecSync|\.listen\s*\(|createServer|start-server|webServer|wait-on|concurrently/i;
+
+/**
+ * The baseUrl Cypress will use, or undefined when the text does not settle it:
+ * several mentions (an override in setupNodeEvents, one per environment), a
+ * computed value, or a config that may start the server itself.
+ */
+function knownBaseUrl(hints: ConfigHints): string | undefined {
+  const { baseUrls = [], baseUrlMentions = 0, startsServer } = hints;
+  if (startsServer || baseUrlMentions > 1) return undefined;
+  if (baseUrlMentions === 1 && typeof baseUrls[0] !== "string") return undefined;
+  // Same precedence as Cypress itself: env var over config file. It accepts
+  // CYPRESS_BASE_URL and CYPRESS_baseUrl.
+  const fromEnv = Object.entries(process.env).find(
+    ([key]) => key.replaceAll("_", "").toLowerCase() === "cypressbaseurl",
+  )?.[1];
+  return nonEmpty(fromEnv) ?? baseUrls[0] ?? undefined;
 }
 
 /** Cypress's default e2e support file, `cypress/support/e2e.{js,jsx,ts,tsx}`. */
@@ -345,6 +375,9 @@ function extractConfigHints(content: string): ConfigHints {
       scope.read("screenshotsDir", readString),
     downloadsDir:
       scope.read("downloadsFolder", readString) ?? scope.read("downloadsDir", readString),
+    baseUrls: scope.direct("baseUrl", readString),
+    baseUrlMentions: scope.mentions("baseUrl"),
+    startsServer: STARTS_SERVER.test(content),
   };
 }
 
@@ -388,6 +421,34 @@ class E2eScope {
       }
     }
     return undefined;
+  }
+
+  /**
+   * Each value of `key` set directly in an e2e object, not in an object inside
+   * it such as env; null when it is not a literal.
+   */
+  direct<T>(key: string, reader: ValueReader<T>): (T | null)[] {
+    const values: (T | null)[] = [];
+    for (const [start, end] of this.e2e) {
+      const inner = this.mask.slice(start, end);
+      for (const match of inner.matchAll(
+        new RegExp(`(?<![\\w$.])${key}\\s*:\\s*`, "g"),
+      )) {
+        const before = inner.slice(0, match.index);
+        const depth = before.split(/[{[(]/).length - before.split(/[}\])]/).length;
+        if (depth === 1) {
+          values.push(
+            reader(this.content, start + match.index + match[0].length) ?? null,
+          );
+        }
+      }
+    }
+    return values;
+  }
+
+  /** How often the code names `key`, strings and comments left out. */
+  mentions(key: string): number {
+    return this.mask.split(new RegExp(`(?<![\\w$])${key}(?![\\w$])`)).length - 1;
   }
 }
 
@@ -513,5 +574,8 @@ function mergeConfigHints(primary: ConfigHints, fallback: ConfigHints): ConfigHi
     supportFile: primary.supportFile ?? fallback.supportFile,
     screenshotsDir: primary.screenshotsDir ?? fallback.screenshotsDir,
     downloadsDir: primary.downloadsDir ?? fallback.downloadsDir,
+    baseUrls: [...(primary.baseUrls ?? []), ...(fallback.baseUrls ?? [])],
+    baseUrlMentions: (primary.baseUrlMentions ?? 0) + (fallback.baseUrlMentions ?? 0),
+    startsServer: primary.startsServer || fallback.startsServer,
   };
 }

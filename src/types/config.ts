@@ -17,6 +17,14 @@ export interface CypressMcpConfig {
   /** Cypress Cloud project id, needed to record runs and to query Cloud MCP */
   readonly projectId?: string;
   /**
+   * Where the app under test runs, when that is certain: the only baseUrl in
+   * the config, a plain string, or CYPRESS_BASE_URL over it. Absent when the
+   * config computes it or seems to start a server.
+   */
+  readonly baseUrl?: string;
+  /** Check that a local baseUrl answers before starting Cypress. Default true. */
+  readonly serverCheck: boolean;
+  /**
    * Run through the wrapper config that records the page at each failure and
    * filters titles without @cypress/grep. Default true.
    */
@@ -30,6 +38,7 @@ export interface CypressMcpConfig {
 
 export interface RawServerConfig {
   failureContext?: boolean;
+  serverCheck?: boolean;
   cypressConfigFile?: string;
   defaultBrowser?: string;
   defaultTimeout?: number;
@@ -49,6 +58,7 @@ export const DEFAULT_CONFIG: Omit<CypressMcpConfig, "projectRoot" | "cypressConf
     specPattern: ["cypress/e2e/**/*.cy.{ts,js,tsx,jsx}"],
     titleFilterSupport: false,
     failureContext: true,
+    serverCheck: true,
   };
 
 export const CYPRESS_CONFIG_FILES = [

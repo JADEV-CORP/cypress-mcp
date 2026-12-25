@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0 (2026-12-25)
+
+### New
+
+- `cypress_run {rerunFailed: "run_1"}` and `cypress-mcp run --failed` run only the tests that failed, with the same options.
+- Every run says which tests are fixed and which are newly failing, compared with the last time each one ran.
+- `cypress_run {changed: "HEAD"}` and `cypress-mcp run --changed` (or `--since main`) run only the specs that your git changes affect. Changed files that no spec imports are named in the result.
+- When nothing answers at a local `baseUrl`, the run stops at once with `APP_NOT_RUNNING` and the command that starts the app, instead of waiting for Cypress to give up. `"serverCheck": false` turns the check off.
+- A plugin for Claude Code and Codex installs the server and its skill in one step, with the timeouts set for Codex.
+
 ## 0.7.0 (2026-12-22)
 
 ### New

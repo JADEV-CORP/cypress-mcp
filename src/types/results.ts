@@ -22,6 +22,16 @@ export interface CypressRunResult {
   readonly cloud?: CloudRunInfo;
   /** Things the agent should know about how the run went, e.g. no failure context */
   readonly warnings?: readonly string[];
+  /** Against the last time each test ran; absent when nothing can be compared */
+  readonly comparison?: RunComparison;
+}
+
+/** Full titles of tests that failed the last time they ran, or fail now. */
+export interface RunComparison {
+  readonly fixed: readonly string[];
+  readonly stillFailing: readonly string[];
+  /** Passed the last time they ran */
+  readonly newlyFailing: readonly string[];
 }
 
 /**

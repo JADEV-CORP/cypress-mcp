@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "cypress": {
+      "command": "npx",
+      "args": ["-y", "cypress-mcp@0.8.0"],
+      "startup_timeout_sec": 30,
+      "tool_timeout_sec": 900,
+      "env_vars": ["CYPRESS_CACHE_FOLDER", "CYPRESS_RECORD_KEY"]
+    }
+  }
+}

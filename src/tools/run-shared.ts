@@ -5,8 +5,21 @@ import type { ServerContext } from "@modelcontextprotocol/server";
 import type { ToolContext } from "../types/index.js";
 import type { CloudRecordArgs, CypressRunArgs } from "../types/cypress.js";
 import type { RunProgress } from "../services/reporter-events.js";
-import { InvalidArgumentError } from "../utils/errors.js";
-import { allSpecTargets, resolveTargets } from "../services/targets.js";
+import {
+  InvalidArgumentError,
+  NothingToRunError,
+  RunNotFoundError,
+} from "../utils/errors.js";
+import { affectedSpecs } from "../services/affected.js";
+import { assertAppRunning } from "../services/app-server.js";
+import { LAST_RUN } from "../services/state-store.js";
+import {
+  allSpecTargets,
+  assertListable,
+  resolveTargets,
+  type RunTargets,
+} from "../services/targets.js";
+import { rerunPlan, type RerunPlan } from "../services/test-history.js";
 import { displayPath } from "../services/projects.js";
 
 // Descriptions and constraints are kept short: every tool definition is sent
@@ -122,6 +135,10 @@ export interface RunInput {
   /** A spec path, `path:line`, a glob, or several of those; none for every spec */
   spec?: string | string[];
   testName?: string;
+  /** A runId, or "last": run its failed tests again */
+  rerunFailed?: string;
+  /** A git ref: keep only the specs the changes since it affect */
+  changed?: string;
   /** Project folder under the server root (monorepos) */
   project?: string;
   component?: boolean;
@@ -172,6 +189,9 @@ export async function prepareRun(
   input: RunInput,
 ): Promise<PreparedRun> {
   validateRunInput(input);
+  if (input.rerunFailed !== undefined) {
+    return prepareRerun(root, input, input.rerunFailed);
+  }
   const inputs =
     input.spec === undefined ? [] : Array.isArray(input.spec) ? input.spec : [input.spec];
   if (inputs.length === 0 && input.component) {
@@ -190,16 +210,21 @@ export async function prepareRun(
     project: input.project,
     specs: inputs,
   });
-  const targets =
+  let targets =
     inputs.length === 0
-      ? await allSpecTargets(ctx)
+      ? await allSpecTargets(ctx, { limit: input.changed === undefined })
       : await resolveTargets(ctx, projectSpecs, (spec) => displayPath(prefix, spec));
   if (targets.byLine && input.testName !== undefined) {
     throw new InvalidArgumentError(
       "Use either testName or a file:line target, not both: file:line already picks the test.",
     );
   }
+  if (input.changed !== undefined) {
+    targets = await changedTargets(ctx, targets, input.changed, input.component);
+  }
   const config = await ctx.configLoader.load();
+  // Component tests bring their own dev server.
+  if (!input.component) await assertAppRunning(ctx, config);
 
   return {
     ctx,
@@ -222,6 +247,156 @@ export async function prepareRun(
       cloud: toCloudArgs(input.cloud),
     },
     ...(targets.notes ? { notes: targets.notes } : {}),
+  };
+}
+
+/** Files named in a note about changes; more are counted. */
+const MAX_NAMED_FILES = 5;
+
+/** The targets that the git changes since `since` affect, with notes on how it was decided. */
+async function changedTargets(
+  ctx: ToolContext,
+  targets: RunTargets,
+  since: string,
+  component = false,
+): Promise<RunTargets> {
+  if (targets.byLine) {
+    throw new InvalidArgumentError(
+      "changed picks whole specs: pass it without file:line targets.",
+    );
+  }
+  const found = await affectedSpecs(ctx, targets.specs, since, component);
+  if (found.changed === 0) {
+    throw new NothingToRunError(`Nothing changed since ${since}: no spec to run.`);
+  }
+  const unlinked =
+    found.unlinked.length > 0
+      ? `no spec imports ${nameFiles(found.unlinked)}, so a page that uses ${found.unlinked.length === 1 ? "it" : "them"} may need its spec run too`
+      : undefined;
+  if (found.specs.length === 0) {
+    throw new NothingToRunError(
+      `${count(found.changed, "file")} changed since ${since}, but no spec could be linked to ${found.changed === 1 ? "it" : "them"}: ${unlinked ?? "nothing to run"}.`,
+      unlinked !== undefined,
+    );
+  }
+  assertListable(found.specs);
+
+  const all = found.specs.length === targets.specs.length;
+  const why = found.shared ? `: every spec loads ${nameFiles([found.shared])}` : "";
+  return {
+    specs: found.specs,
+    cypressSpec: all ? targets.cypressSpec : found.specs.join(","),
+    notes: [
+      ...(targets.notes ?? []),
+      `${count(found.changed, "file")} changed since ${since}, ${found.specs.length} of ${count(targets.specs.length, "spec")} affected${why}`,
+      ...(unlinked ? [unlinked] : []),
+    ],
+  };
+}
+
+function count(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
+/** File names on one line, whatever characters git allowed in them. */
+function nameFiles(files: readonly string[]): string {
+  const named = files
+    .slice(0, MAX_NAMED_FILES)
+    .map((file) => file.replace(/[\u0000-\u001f\u007f]/g, "?"));
+  const more = files.length - named.length;
+  return `${named.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
+}
+
+/**
+ * The failed tests of an earlier run, with that run's options unless the call
+ * sets its own. A runId is one of this server's runs; "last" also finds the
+ * last run of another process, which is how the CLI does it.
+ */
+async function prepareRerun(
+  root: ToolContext,
+  input: RunInput,
+  runId: string,
+): Promise<PreparedRun> {
+  for (const key of ["spec", "testName", "changed"] as const) {
+    if (input[key] !== undefined) {
+      throw new InvalidArgumentError(
+        `Use either rerunFailed or ${key}, not both: rerunFailed picks the tests.`,
+      );
+    }
+  }
+  const record = root.stateStore.getRun(runId);
+  if (!record && runId !== LAST_RUN) {
+    throw new RunNotFoundError(runId, root.stateStore.runIds());
+  }
+
+  let ctx: ToolContext;
+  let prefix: string;
+  let plan: RerunPlan | undefined;
+  let before: Partial<CypressRunArgs>;
+  const notes: string[] = [];
+  if (record) {
+    ctx = root.projects.context(record.projectRoot);
+    prefix = record.prefix;
+    plan = rerunPlan(record.result, record.specs);
+    before = record.args;
+  } else {
+    ({ ctx, prefix } = await root.projects.select({ project: input.project }));
+    const last = await ctx.history.lastRun();
+    if (!last) throw new RunNotFoundError(runId, []);
+    plan = last.plan;
+    before = { browser: last.browser, component: last.component };
+    const missing = (last.envKeys ?? []).filter((key) => input.env?.[key] === undefined);
+    if (missing.length > 0) {
+      notes.push(
+        `that run had env values that are not kept on disk: ${missing.join(", ")}. Pass them again if the tests need them`,
+      );
+    }
+  }
+  if (!plan) {
+    throw new NothingToRunError(
+      `${record ? record.runId : "The last run"} had no failed test: nothing to run again.`,
+    );
+  }
+
+  // A spec can be renamed or deleted between the two runs.
+  const specs = await Promise.all(
+    plan.specs.map((spec) => ctx.specFinder.resolveSpec(spec)),
+  );
+  assertListable(specs);
+  const config = await ctx.configLoader.load();
+  const component = input.component ?? before.component;
+  if (!component) await assertAppRunning(ctx, config);
+
+  let { titles } = plan;
+  if (!titles) {
+    notes.push("a failed title cannot repeat what went wrong there, so whole specs ran");
+  } else if (titles.length > 1 && (!config.failureContext || ctx.wrapperDisabled)) {
+    titles = undefined;
+    notes.push(
+      "several tests failed and failure context is off for this project, so whole specs ran",
+    );
+  }
+  return {
+    ctx,
+    prefix,
+    specs,
+    args: {
+      spec: specs.join(","),
+      browser:
+        input.browser === undefined
+          ? (before.browser ?? config.defaultBrowser)
+          : await ctx.processManager.resolveBrowser(input.browser),
+      headed: input.headed ?? before.headed,
+      timeout: input.timeout ?? before.timeout ?? config.defaultTimeout,
+      env: input.env ?? before.env,
+      ...(titles ? { titles } : {}),
+      ...(input.repeat !== undefined && input.repeat > 1 ? { repeat: input.repeat } : {}),
+      ...(component ? { component: true } : {}),
+      configFile: config.cypressConfigFile,
+      // Recording is asked for run by run.
+      cloud: toCloudArgs(input.cloud),
+    },
+    ...(notes.length > 0 ? { notes } : {}),
   };
 }
 

@@ -5,6 +5,7 @@ import { ProcessManager } from "./services/process-manager.js";
 import { OutputParser } from "./services/output-parser.js";
 import { SpecFinder } from "./services/spec-finder.js";
 import { StateStore } from "./services/state-store.js";
+import { TestHistory } from "./services/test-history.js";
 import { ProjectRegistry } from "./services/projects.js";
 import path from "node:path";
 import type { ToolContext } from "./types/index.js";
@@ -45,6 +46,7 @@ function projectContext(
     configLoader,
     specFinder: new SpecFinder(projectRoot, logger),
     stateStore,
+    history: new TestHistory(projectRoot, logger),
     logger,
   };
 }

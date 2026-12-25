@@ -146,6 +146,11 @@ const SPECS = {
 /** Tests declared with it.skip: Mocha reports them as pending. */
 const PENDING = new Set(["Search filters by price"]);
 
+/** Titles a test "fixed" or "broke" since, as a developer's edit would. */
+const EDITS = fs.existsSync("fake-edits.json")
+  ? JSON.parse(fs.readFileSync("fake-edits.json", "utf-8"))
+  : { fixed: [], broken: [] };
+
 /** The page the runtime records for a failure, by test title. */
 const PAGES = {
   "Checkout logs in with valid credentials": {
@@ -265,8 +270,13 @@ c.unref();`,
     (!filter.titles && typeof filter.contains !== "string");
 
   const tests = [];
-  for (const [suite, title, error, stack, retries] of SPECS[name] ?? SPECS["pass.cy.js"]) {
+  for (const [suite, title, declared, stack, retries] of SPECS[name] ?? SPECS["pass.cy.js"]) {
     const fullTitle = `${suite} ${title}`;
+    const error = EDITS.fixed.includes(fullTitle)
+      ? null
+      : EDITS.broken.includes(fullTitle)
+        ? "expected 1 to equal 2"
+        : declared;
     const ran = PENDING.has(fullTitle) ? "pending" : error ? "failed" : "passed";
     if (wrapped) {
       // The runtime omits filtered tests and registers kept ones `repeat` times.

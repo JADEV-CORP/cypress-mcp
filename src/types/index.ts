@@ -34,6 +34,7 @@ import type { OutputParser } from "../services/output-parser.js";
 import type { ConfigLoader } from "../services/config-loader.js";
 import type { SpecFinder } from "../services/spec-finder.js";
 import type { StateStore } from "../services/state-store.js";
+import type { TestHistory } from "../services/test-history.js";
 import type { Logger } from "../utils/logger.js";
 import type { ProjectRegistry } from "../services/projects.js";
 
@@ -54,5 +55,7 @@ export interface ToolContext {
   readonly configLoader: ConfigLoader;
   readonly specFinder: SpecFinder;
   readonly stateStore: StateStore;
+  /** What each test of this project did last, across processes */
+  readonly history: TestHistory;
   readonly logger: Logger;
 }
