@@ -220,7 +220,10 @@ export async function prepareRun(
     );
   }
   if (input.changed !== undefined) {
-    targets = await changedTargets(ctx, targets, input.changed, input.component);
+    targets = await changedTargets(ctx, targets, input.changed, {
+      component: input.component,
+      everySpec: inputs.length === 0,
+    });
   }
   const config = await ctx.configLoader.load();
   // Component tests bring their own dev server.
@@ -258,7 +261,7 @@ async function changedTargets(
   ctx: ToolContext,
   targets: RunTargets,
   since: string,
-  component = false,
+  { component = false, everySpec }: { component?: boolean; everySpec: boolean },
 ): Promise<RunTargets> {
   if (targets.byLine) {
     throw new InvalidArgumentError(
@@ -289,7 +292,8 @@ async function changedTargets(
     notes: [
       ...(targets.notes ?? []),
       `${count(found.changed, "file")} changed since ${since}, ${found.specs.length} of ${count(targets.specs.length, "spec")} affected${why}`,
-      ...(unlinked ? [unlinked] : []),
+      // Nothing is left to run when the whole project does.
+      ...(unlinked && !(all && everySpec) ? [unlinked] : []),
     ],
   };
 }

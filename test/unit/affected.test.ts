@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { affectedSpecs, type AffectedSpecs } from "../../src/services/affected.js";
 import { createToolContext } from "../../src/context.js";
+import { prepareRun } from "../../src/tools/run-shared.js";
 import { createLogger } from "../../src/utils/logger.js";
 
 const CART = "cypress/e2e/cart.cy.ts";
@@ -142,6 +143,28 @@ describe.each(["", "apps/shop"])("affectedSpecs, project in %j", (folder) => {
       changed: 1,
       unlinked: [inRepo("src/get.ts")],
     });
+  });
+
+  it("names unlinked changes in a run, unless every spec runs anyway", async () => {
+    const notes = async (files: string[], spec?: string): Promise<string> => {
+      for (const file of files) touch(file)();
+      try {
+        const ctx = createToolContext(project, createLogger(false, true));
+        const run = await prepareRun(ctx, { spec, changed: "HEAD" });
+        return `${run.args.spec}: ${run.notes?.join("; ")}`;
+      } finally {
+        git("reset", "-q", "--hard");
+      }
+    };
+    const some = await notes(["src/get.ts", LOGIN]);
+    expect(some).toContain("2 files changed since HEAD, 1 of 3 specs affected");
+    expect(some).toContain(`no spec imports ${inRepo("src/get.ts")}`);
+
+    const every = await notes(["src/get.ts", "config/shared.ts"]);
+    expect(every).toContain(`every spec loads ${inRepo("config/shared.ts")}`);
+    expect(every).not.toContain("no spec imports");
+    // One spec was asked for: the others may still cover the change.
+    expect(await notes(["src/get.ts", LOGIN], LOGIN)).toContain("no spec imports");
   });
 
   it("compares a branch with where it left main", async () => {
