@@ -23,5 +23,5 @@ npm run typecheck && npm run lint && npm run format:check && npm test   # what C
 - `runtime/` and `reporter/` are plain JavaScript that runs inside Cypress and the browser: no TypeScript, no npm packages of their own.
 - No `any`. Imports end in `.js`. New source files start with the two-line license header the others have.
 - Do not edit `dist/` by hand. Change `package-lock.json` only through npm.
-- When tools or behavior change, update README.md, `skill/SKILL.md` and the `## Unreleased` section of CHANGELOG.md.
+- When tools or behavior change, update README.md, `skill/SKILL.md` (and its copy in `plugin/skills/cypress-testing/`) and the `## Unreleased` section of CHANGELOG.md.
 - PR titles use conventional commits: `fix:`, `feat:`, `docs:`, `ci:`, `chore:`, `feat!:` for breaking.

@@ -113,12 +113,7 @@ export async function resolveTargets(
       `${unique.length} specs match, more than ${MAX_SPECS} in one run. Narrow the glob.`,
     );
   }
-  // Cypress splits --spec on commas, so a listed path cannot contain one.
-  if (unique.length > 1 && unique.some((spec) => spec.includes(","))) {
-    throw new InvalidArgumentError(
-      "A spec path with a comma can only run on its own: Cypress splits --spec on commas.",
-    );
-  }
+  assertListable(unique);
 
   if (dynamicTargets > 0 && lineTargets > dynamicTargets) {
     notes.push("The other file:line targets of this run ran their whole spec too.");
@@ -139,17 +134,38 @@ export async function resolveTargets(
 }
 
 /**
+ * Cypress splits --spec on commas, so a listed path cannot contain one, and a
+ * launch takes only so many specs.
+ */
+export function assertListable(specs: readonly string[]): void {
+  if (specs.length > MAX_SPECS) {
+    throw new InvalidArgumentError(
+      `${specs.length} specs to run, more than ${MAX_SPECS} in one run. Pass spec to run part of them.`,
+    );
+  }
+  if (specs.length > 1 && specs.some((spec) => spec.includes(","))) {
+    throw new InvalidArgumentError(
+      "A spec path with a comma can only run on its own: Cypress splits --spec on commas.",
+    );
+  }
+}
+
+/**
  * Every spec of the project, for a run without `spec`, in one launch. The
  * specPattern goes to Cypress as written, like a glob, which keeps the
  * command line short for big suites.
  */
-export async function allSpecTargets(ctx: ToolContext): Promise<RunTargets> {
+export async function allSpecTargets(
+  ctx: ToolContext,
+  /** Without the limit, the caller keeps only part of the specs */
+  { limit = true }: { limit?: boolean } = {},
+): Promise<RunTargets> {
   const { specPattern } = await ctx.configLoader.load();
   const specs = await ctx.specFinder.findSpecs(specPattern);
   if (specs.length === 0) {
     throw new SpecNotFoundError(specPattern.join(", "));
   }
-  if (specs.length > MAX_SPECS) {
+  if (limit && specs.length > MAX_SPECS) {
     throw new InvalidArgumentError(
       `${specs.length} specs match the project's specPattern, more than ${MAX_SPECS} in one run. Pass spec to run part of them.`,
     );

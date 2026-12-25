@@ -138,6 +138,32 @@ export class RecordKeyMissingError extends CypressMcpError {
   }
 }
 
+export class AppNotRunningError extends CypressMcpError {
+  constructor(origin: string, startCommand?: string) {
+    super(
+      `Nothing answers at ${origin} (baseUrl): the app under test is not running, so Cypress was not started.`,
+      "APP_NOT_RUNNING",
+      `Start the app in the background${startCommand ? `: ${startCommand}` : ""}, wait until ${origin} answers, then run again.`,
+    );
+    this.name = "AppNotRunningError";
+  }
+}
+
+/**
+ * The arguments leave no test to run: no earlier failure, or no spec affected
+ * by the changes. Reported as a result, not as an error.
+ */
+export class NothingToRunError extends CypressMcpError {
+  constructor(
+    message: string,
+    /** Something changed that no spec is known to cover: this is no proof that all is well */
+    public readonly unverified = false,
+  ) {
+    super(message, "NOTHING_TO_RUN");
+    this.name = "NothingToRunError";
+  }
+}
+
 export class RunNotFoundError extends CypressMcpError {
   constructor(runId: string, knownRunIds: readonly string[]) {
     super(

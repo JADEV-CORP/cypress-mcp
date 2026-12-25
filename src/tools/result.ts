@@ -86,6 +86,8 @@ const NEXT_ACTIONS_BY_CODE: Readonly<Record<string, readonly string[]>> = {
   CONFIG_NOT_FOUND: ["check --cwd points at the folder with cypress.config.*"],
   BROWSER_CHECK_FAILED: ["omit browser to use the project's default browser"],
   CANCELLED: [],
+  // The suggestion holds the command that starts the app.
+  APP_NOT_RUNNING: [],
 };
 
 function toKnownError(err: unknown, logger?: Logger): CypressMcpError {

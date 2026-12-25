@@ -126,8 +126,10 @@ export async function executeCypressRun(
   const screenshots = (await listScreenshots(workspace)).reverse();
   const withPages = attachPageContexts(parsed, await readContexts(workspace));
   const allWarnings = [...warnings, ...raw.warnings];
+  const comparison = await ctx.history.record(withPages, request.specs, request.args);
   const enriched: CypressRunResult = {
     ...enrichRunResult(withPages, screenshots),
+    ...(comparison ? { comparison } : {}),
     ...(allWarnings.length > 0 ? { warnings: allWarnings } : {}),
   };
 
@@ -381,10 +383,14 @@ async function recordTimedOutRun(
 
   const screenshots = (await listScreenshots(workspace)).reverse();
   const withPages = attachPageContexts(result, await readContexts(workspace));
+  const comparison = await ctx.history.record(withPages, request.specs, args);
   return ctx.stateStore.recordRun(
     request.specs[0] ?? args.spec,
     args,
-    enrichRunResult(withPages, screenshots),
+    {
+      ...enrichRunResult(withPages, screenshots),
+      ...(comparison ? { comparison } : {}),
+    },
     partial.stdout,
     partial.stderr,
     {

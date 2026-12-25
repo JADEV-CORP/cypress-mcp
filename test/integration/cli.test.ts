@@ -106,6 +106,45 @@ describe("cypress-mcp run", () => {
     }
   });
 
+  it("runs the failed tests of an earlier command again with --failed", () => {
+    cli(["run", "cypress/e2e/checkout.cy.js", "--env", "user=secret-a"]);
+    const edits = path.join(root, "fake-edits.json");
+    const fixed = [
+      "Checkout adds one item to the cart",
+      "Checkout logs in with valid credentials",
+    ];
+    fs.writeFileSync(edits, JSON.stringify({ fixed, broken: [] }));
+    try {
+      const again = cli(["run", "--failed"]);
+      expect(again.status, again.stderr).toBe(0);
+      expect(again.stdout).toMatch(
+        /^PASS cypress\/e2e\/checkout\.cy\.js \(2 tests\): 2 passed/,
+      );
+      expect(again.stdout).toContain(
+        "note: that run had env values that are not kept on disk: user.",
+      );
+      expect(again.stdout).toContain(
+        `fixed since the last run: "${fixed[0]}", "${fixed[1]}"`,
+      );
+
+      const nothing = cli(["run", "--failed"]);
+      expect(nothing.status).toBe(0);
+      expect(nothing.stdout).toBe(
+        "NOTHING TO RUN: The last run had no failed test: nothing to run again.\n",
+      );
+    } finally {
+      fs.rmSync(edits, { force: true });
+    }
+    expect(cli(["run", "x.cy.js", "--failed"]).status).toBe(2);
+    expect(cli(["run", "--failed", "--changed"]).status).toBe(2);
+  });
+
+  it("needs a git repository for --changed", () => {
+    const { status, stderr } = cli(["run", "--changed"]);
+    expect(status).toBe(2);
+    expect(stderr).toContain("needs a git repository");
+  });
+
   it("prints the envelope with --json", () => {
     const { status, stdout } = cli(["run", "cypress/e2e/checkout.cy.js", "--json"]);
     const envelope = JSON.parse(stdout) as { tool: string; data: { status: string } };
@@ -143,7 +182,7 @@ describe("cypress-mcp run", () => {
     // A CLI process keeps no runIds, so MCP tool names would be dead ends.
     expect(stdout).not.toMatch(/cypress_\w+/);
     expect(stdout.trim().split("\n").at(-1)).toBe(
-      "next: --json for source excerpts, diffs, stacks and each page outline",
+      "next: --json for source excerpts, diffs, stacks and each page outline; after the fix, run --failed",
     );
     // Absolute, so a terminal makes them clickable.
     const shots = [...stdout.matchAll(/^ {3}screenshot: (.+)$/gm)].map((m) => m[1]!);

@@ -8,7 +8,13 @@ import {
   buildFailureContexts,
   type FailureContext,
 } from "../services/failure-context.js";
-import { renderRun, runHeadline, runStatus, type RunStatus } from "../format/compact.js";
+import {
+  finish,
+  renderRun,
+  runHeadline,
+  runStatus,
+  type RunStatus,
+} from "../format/compact.js";
 import {
   cloudShape,
   prepareRun,
@@ -24,9 +30,13 @@ import {
   missingBinaryDir,
 } from "../utils/cypress-diagnostics.js";
 import type { PageContext } from "../types/results.js";
+import { NothingToRunError } from "../utils/errors.js";
 import { RUNS_CYPRESS, envelopeSchema, errorResult, textResult } from "./result.js";
 
 const TOOL = "cypress_run";
+
+/** Cypress's words when baseUrl does not answer, for configs app-server.ts leaves to it. */
+const SERVER_NOT_RUNNING = "failed to verify that your server is running";
 
 /** Lines of source either side of a failure in cypress_get_failure. */
 export const EXCERPT_RADIUS = 3;
@@ -78,7 +88,15 @@ export const runDataSchema = z.object({
   repeat: z.number().optional(),
   component: z.boolean().optional(),
   status: z
-    .enum(["passed", "failed", "error", "timeout", "no_match", "skipped"])
+    .enum([
+      "passed",
+      "failed",
+      "error",
+      "timeout",
+      "no_match",
+      "skipped",
+      "nothing_to_run",
+    ])
     .describe("skipped: the tests the filter matched are skipped, so nothing ran"),
   stats: statsSchema,
   contextCaptured: z
@@ -109,6 +127,14 @@ export const runDataSchema = z.object({
       flaky: z.boolean().optional(),
     }),
   ),
+  comparison: z
+    .object({
+      fixed: z.array(z.string()),
+      stillFailing: z.array(z.string()),
+      newlyFailing: z.array(z.string()),
+    })
+    .optional()
+    .describe("Titles, against the last time each test ran"),
   screenshots: z.array(z.string()),
   error: z.string().optional(),
   errorKind: z.enum(["compile", "timeout"]).optional(),
@@ -150,6 +176,18 @@ export const runInputSchema = z.strictObject(
       .max(50)
       .optional()
       .describe("Run the selected tests n times, to prove a flaky fix"),
+    rerunFailed: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("runId: run only its failed tests again, with its options"),
+    changed: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        'Only specs affected by git changes since this ref: "HEAD" for uncommitted work, "main" for the branch',
+      ),
     component: z.boolean().optional().describe("Component tests"),
     project: z
       .string()
@@ -188,10 +226,50 @@ export function register(server: McpServer, ctx: ToolContext): void {
         await progress.flush();
         return await runResult(ctx, outcome, { verbose: verbose === true });
       } catch (err) {
+        if (err instanceof NothingToRunError) return nothingToRunResult(err);
         return errorResult(TOOL, err, ctx.logger);
       }
     },
   );
+}
+
+/** The arguments left nothing to run: a result, since no test failed and no call was wrong. */
+export function nothingToRunResult(
+  reason: NothingToRunError,
+  cli = false,
+): CallToolResult & { structuredContent: { data: RunData } } {
+  const nextActions = reason.unverified
+    ? [
+        cli
+          ? "run with a spec that covers the change, or without --changed for every spec"
+          : "cypress_run with a spec that covers the change, or {} for every spec",
+      ]
+    : [];
+  const data: RunData = {
+    spec: "",
+    specs: [],
+    status: "nothing_to_run",
+    stats: {
+      tests: 0,
+      passing: 0,
+      failing: 0,
+      pending: 0,
+      skipped: 0,
+      flaky: 0,
+      duration: 0,
+    },
+    contextCaptured: false,
+    failures: [],
+    tests: [],
+    screenshots: [],
+  };
+  return textResult(finish([`NOTHING TO RUN: ${reason.message}`], nextActions, cli), {
+    ok: true,
+    tool: TOOL,
+    summary: reason.message,
+    data,
+    nextActions,
+  }) as CallToolResult & { structuredContent: { data: RunData } };
 }
 
 /** Text and structured result of a finished run. Also used by the CLI. */
@@ -292,6 +370,15 @@ function runData(
       attempts: test.attempts,
       ...(test.flaky ? { flaky: true } : {}),
     })),
+    ...(result.comparison
+      ? {
+          comparison: {
+            fixed: [...result.comparison.fixed],
+            stillFailing: [...result.comparison.stillFailing],
+            newlyFailing: [...result.comparison.newlyFailing],
+          },
+        }
+      : {}),
     screenshots: [...result.screenshots],
     ...(result.error ? { error: result.error } : {}),
     ...(result.errorKind ? { errorKind: result.errorKind } : {}),
@@ -341,6 +428,11 @@ export function runNextActions(
             : `${failure} for source excerpts, diffs and stacks`,
         );
       }
+      actions.push(
+        cli
+          ? "after the fix, run --failed"
+          : `after the fix, cypress_run {"rerunFailed":"${runId}"}`,
+      );
       break;
     case "passed":
       if (result.stats.flaky > 0) {
@@ -380,6 +472,8 @@ export function runNextActions(
             ? `${INSTALL_BINARY}, then run again`
             : `${INSTALL_BINARY}, then run again (${CACHE_FOLDER_NOTE})`,
         );
+      } else if (result.error?.includes(SERVER_NOT_RUNNING)) {
+        actions.push("start the app under test, wait until it answers, then run again");
       } else if (cli) {
         actions.push(
           "cypress-mcp doctor if the output above does not explain it (launches Cypress, about 15 s)",

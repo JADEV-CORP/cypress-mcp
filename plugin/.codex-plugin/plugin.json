@@ -1,0 +1,24 @@
+{
+  "name": "cypress-mcp",
+  "version": "0.8.0",
+  "description": "Run and debug this project's Cypress tests: file:line, error, screenshot and the page at each failure, and re-run only what failed.",
+  "author": {
+    "name": "JADEV GROUP SARL",
+    "url": "https://www.jadev-corp.com"
+  },
+  "homepage": "https://github.com/JADEV-CORP/cypress-mcp#readme",
+  "repository": "https://github.com/JADEV-CORP/cypress-mcp",
+  "license": "Apache-2.0",
+  "keywords": ["cypress", "testing", "e2e", "mcp"],
+  "skills": "./skills/",
+  "mcpServers": "./.codex-plugin/.mcp.json",
+  "interface": {
+    "displayName": "cypress-mcp",
+    "shortDescription": "Run and debug Cypress tests",
+    "developerName": "JADEV GROUP SARL",
+    "category": "Developer Tools",
+    "capabilities": ["Read", "Write"],
+    "websiteURL": "https://github.com/JADEV-CORP/cypress-mcp",
+    "defaultPrompt": ["Run the Cypress specs my changes affect and fix what fails"]
+  }
+}

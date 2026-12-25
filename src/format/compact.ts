@@ -9,7 +9,7 @@ import path from "node:path";
 import type { RunOutcome } from "../services/run-executor.js";
 import type { FailureContext } from "../services/failure-context.js";
 import type { RunRecord } from "../services/state-store.js";
-import type { CypressRunResult, TestResult } from "../types/results.js";
+import type { CypressRunResult, RunComparison, TestResult } from "../types/results.js";
 import { CYPRESS_OUTPUT_LABEL } from "../utils/cypress-diagnostics.js";
 import { normalizePath } from "../utils/paths.js";
 import { displayPath } from "../services/projects.js";
@@ -91,7 +91,7 @@ export function runHeadline(outcome: RunOutcome): string {
     case "no_match":
       return record.args.grep
         ? `${STATUS_WORD[status]} ${specs}: no test title contains "${record.args.grep}", nothing ran ${id}`
-        : `${STATUS_WORD[status]} ${specs}: the test at that line did not run, nothing ran ${id}`;
+        : `${STATUS_WORD[status]} ${specs}: the selected test did not run, nothing ran ${id}`;
     case "skipped": {
       const n = outcome.type === "skipped" ? outcome.skipped.length : 0;
       const which = n === 1 ? "the matching test is" : `the ${n} matching tests are`;
@@ -178,6 +178,8 @@ export function renderRun(
     lines.push(`cloud: ${result.cloud.runUrl}`);
   }
 
+  if (result.comparison) lines.push(...comparisonLines(result.comparison));
+
   lines.push(...failureLines(failures, record, options.displayRoot, options.cli));
 
   const flaky = result.tests.filter((test) => test.flaky);
@@ -195,6 +197,27 @@ export function renderRun(
   }
 
   return finish(lines, options.nextActions, options.cli);
+}
+
+/** Titles named per group of a comparison; structuredContent has them all. */
+const MAX_COMPARED_TITLES = 5;
+
+/** What this run changed. Tests that keep failing are in the failure list already. */
+function comparisonLines({ fixed, newlyFailing }: RunComparison): string[] {
+  const line = (label: string, titles: readonly string[]): string[] =>
+    titles.length === 0
+      ? []
+      : [
+          `${label}: ${titles.slice(0, MAX_COMPARED_TITLES).map(quote).join(", ")}${
+            titles.length > MAX_COMPARED_TITLES
+              ? `, and ${titles.length - MAX_COMPARED_TITLES} more`
+              : ""
+          }`,
+        ];
+  return [
+    ...line("fixed since the last run", fixed),
+    ...line("newly failing, passed the last time", newlyFailing),
+  ];
 }
 
 /**

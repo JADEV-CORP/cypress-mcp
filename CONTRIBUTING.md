@@ -125,7 +125,7 @@ Dependabot opens grouped dependency PRs every Monday. The runtime dependencies a
 
 ## Releasing (maintainers)
 
-1. Bump `version` in `package.json` and both `version` fields in `server.json` (a unit test fails when they disagree), and turn `## Unreleased` in `CHANGELOG.md` into the version and date
+1. Bump `version` in `package.json` both `version` fields in `server.json`, and the plugin manifests and pinned version in `plugin/` (unit tests fail when they disagree), and turn `## Unreleased` in `CHANGELOG.md` into the version and date
 2. Merge to `main`, then push a matching tag on `main`: `git tag v0.5.1 && git push origin v0.5.1`
 3. The release workflow checks the tag, builds and packs without publish rights, then publishes to npm with provenance from the `release` environment, creates the GitHub release, and publishes `server.json` to the official MCP Registry
 

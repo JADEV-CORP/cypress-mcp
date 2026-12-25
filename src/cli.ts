@@ -16,8 +16,14 @@ import { SERVER_VERSION } from "./server.js";
 import { executeCypressRun, type RunOutcome } from "./services/run-executor.js";
 import { buildFailureContexts } from "./services/failure-context.js";
 import { prepareRun } from "./tools/run-shared.js";
+import { LAST_RUN } from "./services/state-store.js";
 import { abortAllRuns } from "./services/process-manager.js";
-import { EXCERPT_RADIUS, runResult, type RunData } from "./tools/run.js";
+import {
+  EXCERPT_RADIUS,
+  nothingToRunResult,
+  runResult,
+  type RunData,
+} from "./tools/run.js";
 import { doctorResult } from "./tools/project/doctor.js";
 import { listSpecsResult } from "./tools/core/list-specs.js";
 import {
@@ -29,7 +35,7 @@ import {
 } from "./setup/clients.js";
 import { findProjects, formatInitReport, initProject } from "./setup/init.js";
 import type { ToolContext } from "./types/index.js";
-import { CypressMcpError } from "./utils/errors.js";
+import { CypressMcpError, NothingToRunError } from "./utils/errors.js";
 import { createLogger } from "./utils/logger.js";
 
 export const CLI_USAGE = `Usage: cypress-mcp <command> [options]
@@ -46,6 +52,11 @@ and prints per failure the file:line, the error, the screenshot and what the
 page showed. A spec can be a path, path:line for the test at that line, or a
 glob in quotes. Passing tests are omitted unless --verbose.
   --test <name>       run only tests whose full title contains <name>
+  --failed            run the failed tests of the last run again, and say what
+                      is fixed
+  --changed           only the specs affected by uncommitted git changes
+  --since <ref>       only the specs affected by git changes since a branch,
+                      tag or commit, such as main
   --repeat <n>        run the selected tests n times (1 to 50), to prove a flaky fix
   --component         component tests (cypress run --component)
   --verbose           list passing and pending tests too
@@ -84,10 +95,10 @@ what else they hold, with the paths and timeouts each client needs. Without
   --json              print a summary as JSON
   --cwd <dir>         the project folder (default: the current directory)
 
-Exit code: 0 passed, healthy, listed or set up; 1 a test failed or the run
-did not complete (run), a check failed (doctor), an entry differs or a file
+Exit code: 0 passed, nothing to run, healthy, listed or set up; 1 a test
+failed, the run did not complete or no spec covers the changes (run), a check failed (doctor), an entry differs or a file
 could not be edited safely (init); 2 bad arguments or setup error (spec,
-project or Cypress not found).
+project or Cypress not found, app not running).
 
 Without a command, cypress-mcp is the MCP server on stdio, started by an MCP
 client:
@@ -185,6 +196,9 @@ async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   const parsed = parse(argv, io, true, {
     ...COMMON_OPTIONS,
     test: { type: "string" },
+    failed: { type: "boolean" },
+    changed: { type: "boolean" },
+    since: { type: "string" },
     repeat: { type: "string" },
     component: { type: "boolean" },
     browser: { type: "string" },
@@ -204,6 +218,15 @@ async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   const repeat = values.repeat === undefined ? undefined : Number(values.repeat);
   if (repeat !== undefined && (!Number.isInteger(repeat) || repeat < 1 || repeat > 50)) {
     io.err(`--repeat must be a whole number from 1 to 50: ${values.repeat}`);
+    return EXIT_USAGE;
+  }
+
+  if (values.failed && (positionals.length > 0 || values.test !== undefined)) {
+    io.err("--failed picks the tests itself: use it without a spec or --test");
+    return EXIT_USAGE;
+  }
+  if (values.failed && (values.changed || values.since !== undefined)) {
+    io.err("Use either --failed or --changed / --since, not both");
     return EXIT_USAGE;
   }
 
@@ -252,6 +275,8 @@ async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
       // No spec: every spec of the project.
       spec: specs.length > 0 ? specs : undefined,
       testName: values.test,
+      rerunFailed: values.failed ? LAST_RUN : undefined,
+      changed: values.since ?? (values.changed ? "HEAD" : undefined),
       repeat,
       component: values.component,
       project: values.project,
@@ -280,6 +305,10 @@ async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
     }
     return result.structuredContent.data.status === "passed" ? EXIT_PASSED : EXIT_FAILED;
   } catch (err) {
+    if (err instanceof NothingToRunError) {
+      print(io, nothingToRunResult(err, true), values.json);
+      return err.unverified ? EXIT_FAILED : EXIT_PASSED;
+    }
     return setupError(io, err);
   } finally {
     process.off("SIGINT", stop);
@@ -532,6 +561,7 @@ const CLI_SUGGESTIONS: Readonly<Record<string, string>> = {
     "Omit --browser to use the project's default browser, or run cypress-mcp doctor.",
   TITLE_FILTER_UNAVAILABLE:
     "Run without --test for the whole spec, or wire @cypress/grep into the project.",
+  RUN_NOT_FOUND: "Run a spec first: --failed needs an earlier run in this project.",
   INVALID_ARGUMENT: "Fix the argument and run the command again.",
 };
 
