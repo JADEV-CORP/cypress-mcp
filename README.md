@@ -1,8 +1,10 @@
 # cypress-mcp
 
-[![npm version](https://img.shields.io/npm/v/cypress-mcp.svg)](https://www.npmjs.com/package/cypress-mcp)
-[![Total downloads](https://img.shields.io/npm/dt/cypress-mcp.svg?label=total%20downloads&color=blue)](https://www.npmjs.com/package/cypress-mcp)
-[![Downloads per month](https://img.shields.io/npm/dm/cypress-mcp.svg?label=downloads&color=blue)](https://www.npmjs.com/package/cypress-mcp)
+[![npm version](https://img.shields.io/npm/v/cypress-mcp?label=npm&logo=npm&color=cb3837)](https://www.npmjs.com/package/cypress-mcp)
+[![npm downloads, total](https://img.shields.io/npm/dt/cypress-mcp?label=total%20npm%20downloads&logo=npm&color=blue)](https://www.npmjs.com/package/cypress-mcp)
+[![npm downloads per month](https://img.shields.io/npm/dm/cypress-mcp?label=npm%20downloads&logo=npm&color=blue)](https://www.npmjs.com/package/cypress-mcp)
+[![npm downloads per week](https://img.shields.io/npm/dw/cypress-mcp?label=npm%20downloads&logo=npm&color=blue)](https://www.npmjs.com/package/cypress-mcp)
+
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![CI](https://github.com/JADEV-CORP/cypress-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/JADEV-CORP/cypress-mcp/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.12-brightgreen.svg)](https://nodejs.org)
