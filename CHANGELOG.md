@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Maintenance
+
+- Each tool's structured result is checked at compile time against its `outputSchema`, so a field renamed in one place fails the typecheck instead of a client's validation. No change to what tools return.
+
 ## 0.7.0 (2026-12-22)
 
 ### New

@@ -24,7 +24,7 @@ import {
   missingBinaryDir,
 } from "../utils/cypress-diagnostics.js";
 import type { PageContext } from "../types/results.js";
-import { RUNS_CYPRESS, envelopeSchema, errorResult, textResult } from "./result.js";
+import { RUNS_CYPRESS, envelopeSchema, errorResult, resultFor } from "./result.js";
 
 const TOOL = "cypress_run";
 
@@ -162,6 +162,8 @@ export const runInputSchema = z.strictObject(
   { error: unknownRunArguments },
 );
 
+const toolResult = resultFor(runDataSchema);
+
 export function register(server: McpServer, ctx: ToolContext): void {
   server.registerTool(
     TOOL,
@@ -217,7 +219,7 @@ export async function runResult(
   const data = runData(outcome, failures, status);
   const isError = status === "error" || status === "timeout" || status === "no_match";
 
-  const result = textResult(
+  const result = toolResult(
     text,
     {
       ok: !isError,

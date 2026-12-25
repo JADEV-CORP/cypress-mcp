@@ -25,7 +25,7 @@ import {
   READ_ONLY,
   envelopeSchema,
   errorResult,
-  textResult,
+  resultFor,
   type Envelope,
 } from "./result.js";
 import { lastAttempts, screenshotImages, screenshotLinks } from "./screenshots.js";
@@ -85,7 +85,13 @@ const failureDataSchema = z.object({
 });
 
 type FailureData = z.infer<typeof failureDataSchema>;
-type EnvelopeOf = (summary: string, data: FailureData, nextActions: string[]) => Envelope;
+type EnvelopeOf = (
+  summary: string,
+  data: FailureData,
+  nextActions: string[],
+) => Envelope<FailureData>;
+
+const toolResult = resultFor(failureDataSchema);
 
 export function register(server: McpServer, ctx: ToolContext): void {
   server.registerTool(
@@ -227,7 +233,7 @@ async function inspect(
       });
       const failures = shown.map((context) => failureData(context, show));
       return withMedia(
-        textResult(text, envelope(firstLine(text), { ...base, failures }, nextActions)),
+        toolResult(text, envelope(firstLine(text), { ...base, failures }, nextActions)),
         shown.map((context) => context.screenshot),
       );
     }
@@ -243,7 +249,7 @@ async function inspect(
         attempts: test.attempts,
         flaky: test.flaky,
       }));
-      return textResult(text, envelope(firstLine(text), { ...base, tests }, []));
+      return toolResult(text, envelope(firstLine(text), { ...base, tests }, []));
     }
 
     case "screenshots": {
@@ -273,7 +279,7 @@ async function inspect(
         nextActions,
       });
       return withMedia(
-        textResult(
+        toolResult(
           text,
           envelope(
             firstLine(text),
@@ -292,7 +298,7 @@ async function inspect(
 
     case "output": {
       const text = renderOutput(record, []);
-      return textResult(
+      return toolResult(
         text,
         envelope(
           firstLine(text),
@@ -336,7 +342,7 @@ function pageView(
   const show = (file: string): string => displayPath(record.prefix, file);
   const text = renderPage(record, context, { total: all.length, nextActions: [] });
   return withMedia(
-    textResult(
+    toolResult(
       text,
       envelope(
         text.split("\n", 1)[0]!,

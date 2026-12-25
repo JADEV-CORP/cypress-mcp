@@ -130,7 +130,9 @@ export interface SpecAnalysis {
   readonly customCommands: readonly string[];
 }
 
-export interface DescribeBlock {
+// A type, not an interface: it must fit the looseObject in the tool's
+// outputSchema, and only type literals get an implicit index signature.
+export type DescribeBlock = {
   readonly name: string;
   /** 1-based line of the describe() call; absent for the "(root)" block */
   readonly line?: number;
@@ -143,4 +145,4 @@ export interface DescribeBlock {
   }[];
   readonly hooks: readonly string[];
   readonly nested: readonly DescribeBlock[];
-}
+};
