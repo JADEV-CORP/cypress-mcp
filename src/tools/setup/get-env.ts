@@ -8,7 +8,7 @@ import type { ToolContext } from "../../types/index.js";
 import { describeEnv, type EnvObjectShape } from "../../utils/sanitize.js";
 import { InvalidArgumentError } from "../../utils/errors.js";
 import { finish } from "../../format/compact.js";
-import { READ_ONLY, envelopeSchema, errorResult, textResult } from "../result.js";
+import { READ_ONLY, envelopeSchema, errorResult, resultFor } from "../result.js";
 
 const TOOL = "cypress_get_env";
 
@@ -21,6 +21,8 @@ const envDataSchema = z.object({
       'Key to type: "string", "number", "boolean", "null", "array" or a nested object',
     ),
 });
+
+const toolResult = resultFor(envDataSchema);
 
 export function register(server: McpServer, ctx: ToolContext): void {
   server.registerTool(
@@ -42,7 +44,7 @@ export function register(server: McpServer, ctx: ToolContext): void {
         } catch {
           // No env file is a normal setup, not an error.
           const summary = "No cypress.env.json in the project";
-          return textResult(finish([summary], []), {
+          return toolResult(finish([summary], []), {
             ok: true,
             tool: TOOL,
             summary,
@@ -65,7 +67,7 @@ export function register(server: McpServer, ctx: ToolContext): void {
 
         const shape = describeEnv(parsed as Record<string, unknown>);
         const summary = `cypress.env.json has ${Object.keys(shape).length} keys (types only, values are never returned)`;
-        return textResult(finish([summary, ...shapeLines(shape, "")], []), {
+        return toolResult(finish([summary, ...shapeLines(shape, "")], []), {
           ok: true,
           tool: TOOL,
           summary,

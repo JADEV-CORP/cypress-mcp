@@ -13,7 +13,7 @@ import { cypressBinaryDir, normalizePath } from "../../utils/paths.js";
 import { finish } from "../../format/compact.js";
 import { ProjectRequiredError } from "../../services/projects.js";
 import { prepareWorkspace } from "../../services/run-workspace.js";
-import { READ_ONLY, envelopeSchema, errorResult, textResult } from "../result.js";
+import { READ_ONLY, envelopeSchema, errorResult, resultFor } from "../result.js";
 
 const TOOL = "cypress_doctor";
 
@@ -43,6 +43,8 @@ const doctorDataSchema = z.object({
     }),
   ),
 });
+
+const toolResult = resultFor(doctorDataSchema);
 
 export function register(server: McpServer, ctx: ToolContext): void {
   server.registerTool(
@@ -100,7 +102,7 @@ export async function doctorResult(
     ),
   ];
 
-  const result = textResult(finish(lines, nextActions, cli), {
+  const result = toolResult(finish(lines, nextActions, cli), {
     ok: healthy,
     tool: TOOL,
     summary,

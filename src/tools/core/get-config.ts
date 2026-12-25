@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { ToolContext } from "../../types/index.js";
 import { finish } from "../../format/compact.js";
-import { READ_ONLY, envelopeSchema, errorResult, textResult } from "../result.js";
+import { READ_ONLY, envelopeSchema, errorResult, resultFor } from "../result.js";
 
 const TOOL = "cypress_get_config";
 
@@ -26,6 +26,8 @@ const configDataSchema = z.object({
     canRecord: z.boolean(),
   }),
 });
+
+const toolResult = resultFor(configDataSchema);
 
 export function register(server: McpServer, ctx: ToolContext): void {
   server.registerTool(
@@ -57,7 +59,7 @@ export function register(server: McpServer, ctx: ToolContext): void {
           `cloud: projectId ${cloud.projectId ?? "none"}, record key ${recordKeySet ? "set" : "not set"}`,
         ];
 
-        return textResult(finish(lines, []), {
+        return toolResult(finish(lines, []), {
           ok: true,
           tool: TOOL,
           summary,

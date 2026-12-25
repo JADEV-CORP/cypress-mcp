@@ -6,6 +6,10 @@
 
 - `cypress_run {ui: true}` and `cypress-mcp run --ui` also check the page each test ends on, passed or failed: covered, cut-off or off-screen elements, contrast (over pictures and gradients too), text that never appears, broken or distorted pictures, small targets, misaligned rows, and overlaps that only show while something moves. It looks into open shadow roots and frames of the same site. Off by default. Findings do not fail a test.
 
+### Maintenance
+
+- Each tool's structured result is checked at compile time against its `outputSchema`, so a field renamed in one place fails the typecheck instead of a client's validation. No change to what tools return.
+
 ## 0.8.0 (2026-12-25)
 
 ### New

@@ -101,7 +101,7 @@ cypress-mcp puts text from a web app into an agent's context, so a few rules hol
 
 ## Adding a new tool
 
-1. Create a file in `src/tools/`, exporting a `register` function that calls `server.registerTool` with a `title`, annotations (`READ_ONLY` or `RUNS_CYPRESS` from `src/tools/result.ts`), an `outputSchema` built with `envelopeSchema`, and a handler that returns `textResult(...)` or `errorResult(...)`
+1. Create a file in `src/tools/`, exporting a `register` function that calls `server.registerTool` with a `title`, annotations (`READ_ONLY` or `RUNS_CYPRESS` from `src/tools/result.ts`), an `outputSchema` built with `envelopeSchema`, and a handler that returns `resultFor(dataSchema)(...)` or `errorResult(...)`
 2. Register it in `src/tools/index.ts`. A new tool goes in an optional `--caps` group unless agents need it in every session: each default tool costs context in every client
 3. Add tests: the integration tests list the tools and check `structuredContent` against the `outputSchema`
 4. Update README.md and `skill/SKILL.md`

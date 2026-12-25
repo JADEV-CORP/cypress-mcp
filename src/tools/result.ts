@@ -10,12 +10,12 @@ import { CypressMcpError, InternalError } from "../utils/errors.js";
 import type { Logger } from "../utils/logger.js";
 import { finish } from "../format/compact.js";
 
-export interface Envelope {
+export interface Envelope<D = unknown> {
   readonly ok: boolean;
   readonly tool: string;
   readonly runId?: string;
   readonly summary: string;
-  readonly data: unknown;
+  readonly data: D;
   readonly nextActions: readonly string[];
 }
 
@@ -67,6 +67,28 @@ export function textResult(
     structuredContent: envelope as unknown as Record<string, unknown>,
     ...(isError ? { isError: true } : {}),
   };
+}
+
+/** What a tool may pass as data: readonly arrays and fields are fine. */
+type ReadonlyDeep<T> = T extends readonly (infer U)[]
+  ? readonly ReadonlyDeep<U>[]
+  : T extends object
+    ? { readonly [K in keyof T]: ReadonlyDeep<T[K]> }
+    : T;
+
+/**
+ * textResult for one tool, with `data` checked at compile time against the
+ * schema its outputSchema wraps. A field renamed in one place and not the
+ * other fails the typecheck instead of the client's validation at run time.
+ */
+export function resultFor<T extends z.ZodType>(
+  _data: T,
+): (
+  text: string,
+  envelope: Envelope<ReadonlyDeep<z.output<T>>>,
+  isError?: boolean,
+) => CallToolResult {
+  return textResult;
 }
 
 /**

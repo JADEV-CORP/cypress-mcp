@@ -8,7 +8,7 @@ import type { ToolContext } from "../../types/index.js";
 import type { DescribeBlock, SpecAnalysis } from "../../types/results.js";
 import { parseSpec, type ParsedSuite } from "../../services/spec-parser.js";
 import { finish } from "../../format/compact.js";
-import { READ_ONLY, envelopeSchema, errorResult, textResult } from "../result.js";
+import { READ_ONLY, envelopeSchema, errorResult, resultFor } from "../result.js";
 
 const TOOL = "cypress_analyze_spec";
 
@@ -24,6 +24,8 @@ const analysisDataSchema = z.object({
   fixtures: z.array(z.string()),
   customCommands: z.array(z.string()),
 });
+
+const toolResult = resultFor(analysisDataSchema);
 
 export function register(server: McpServer, ctx: ToolContext): void {
   server.registerTool(
@@ -49,7 +51,7 @@ export function register(server: McpServer, ctx: ToolContext): void {
         const testCount = countTests(analysis.structure.describes);
         const summary = `${resolvedSpec}: ${testCount} test(s)`;
 
-        return textResult(finish([summary, ...outline(analysis)], []), {
+        return toolResult(finish([summary, ...outline(analysis)], []), {
           ok: true,
           tool: TOOL,
           summary,

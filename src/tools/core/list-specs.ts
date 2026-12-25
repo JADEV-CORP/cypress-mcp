@@ -7,7 +7,7 @@ import { assertPlainGlob } from "../../services/spec-finder.js";
 import { finish } from "../../format/compact.js";
 import { displayPath, ProjectRequiredError } from "../../services/projects.js";
 import path from "node:path";
-import { READ_ONLY, envelopeSchema, errorResult, textResult } from "../result.js";
+import { READ_ONLY, envelopeSchema, errorResult, resultFor } from "../result.js";
 
 const TOOL = "cypress_list_specs";
 
@@ -23,6 +23,8 @@ const listDataSchema = z.object({
     }),
   ),
 });
+
+const toolResult = resultFor(listDataSchema);
 
 export function register(server: McpServer, ctx: ToolContext): void {
   server.registerTool(
@@ -109,7 +111,7 @@ export async function listSpecsResult(
       ? ["check the pattern, or the specPattern in the Cypress config"]
       : [];
 
-  return textResult(finish(lines, nextActions, cli), {
+  return toolResult(finish(lines, nextActions, cli), {
     ok: true,
     tool: TOOL,
     summary,
