@@ -11,6 +11,10 @@ updates:
       # Types must match the lowest supported Node (engines: >=22.12).
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # typescript-eslint 8 supports typescript below 6.1, so npm ci fails
+      # on 7.x. Lift this when typescript-eslint widens its peer range.
+      - dependency-name: "typescript"
+        versions: [">=6.1.0"]
     commit-message:
       prefix: "fix(deps)"
       prefix-development: "chore(deps)"
