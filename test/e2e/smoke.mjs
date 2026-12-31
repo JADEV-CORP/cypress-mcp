@@ -314,6 +314,50 @@ try {
     assert.equal(repeated.data.stats.tests, 3, repeated.text);
   });
 
+  await check("ui: true finds the faults of a green test's page, and only those", async () => {
+    const run = await call("cypress_run", { spec: "cypress/e2e/ui.cy.js", ui: true });
+    // Green, the test after the check included: it found the page as it was.
+    assert.equal(run.data.status, "passed", run.text);
+    const { ui } = run.data;
+    assert.equal(ui.checked, 5, run.text);
+    assert.equal(ui.withoutPage, 1, run.text);
+    assert.equal(ui.partial, 0, run.text);
+    assert.equal(ui.undecided, 0, run.text);
+    assert.equal(ui.frames, 0, run.text);
+    assert.deepEqual(ui.failed, [], run.text);
+    const found = (page) =>
+      ui.findings
+        .filter((f) => f.url.endsWith(page) && f.severity !== "info")
+        .map((f) => `${f.kind} ${f.element}`)
+        .sort();
+    assert.deepEqual(found("ui-ok.html"), [], run.text);
+    assert.deepEqual(found("ui-faults.html"), [
+      "broken-image #missing",
+      "contrast #frame >> #pale-in-frame",
+      "contrast #never-readable",
+      "contrast #pale",
+      "contrast #pale-below",
+      "contrast #pale-on-gradient",
+      "contrast #pale-on-picture",
+      "contrast #widget >> #pale-in-shadow",
+      "covered #covered",
+      "covered #covered-below",
+      "covered #under-sticker",
+      "covered #under-text",
+      "covered-in-motion #passes-under",
+      "covered-in-motion #under-orbit",
+      "covered-in-motion #under-script",
+      "cut-text #cut-below",
+      "cut-text #cut-right",
+      "distorted #stretched",
+      "invisible #never-appears",
+      "layout-motion #grows",
+      "misaligned #misaligned",
+      "off-screen #off-screen",
+      "small-target #small",
+    ]);
+  });
+
   await check("get_env returns keys and types, never values", async () => {
     const envFile = path.join(project, "cypress.env.json");
     fs.writeFileSync(envFile, JSON.stringify({ adminPass: "hunter2-admin", retries: 2 }));

@@ -120,6 +120,27 @@ describe("prepareWorkspace", () => {
     });
   });
 
+  it("adds the layout check before the runtime, only when asked for", async () => {
+    const support = async (ui: boolean): Promise<string> => {
+      const { dir } = await prepareWorkspace(root, `run_ui_${ui}-42`, {
+        configFile: "cypress.config.js",
+        wrap: true,
+        ui,
+      });
+      return fs.readFileSync(path.join(dir, "support-runtime.js"), "utf-8");
+    };
+
+    const checked = await support(true);
+    expect(checked.split("\n")[0]).toContain('"ui":true');
+    const check = checked.indexOf("globalThis.__cypressMcpUi = {");
+    expect(check).toBeGreaterThan(0);
+    expect(checked.indexOf("installFilter(options.filter")).toBeGreaterThan(check);
+
+    const plain = await support(false);
+    expect(plain.split("\n")[0]).not.toContain('"ui"');
+    expect(plain).not.toContain("globalThis.__cypressMcpUi = {");
+  });
+
   it("writes no wrapper when failure context is off", async () => {
     const workspace = await prepareWorkspace(root, "run_4-42", {
       configFile: "cypress.config.js",

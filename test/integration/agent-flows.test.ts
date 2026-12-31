@@ -1135,6 +1135,41 @@ describe("targets: several specs, globs, file:line, repeat, component (0.4)", ()
     ]);
   });
 
+  it("checks the page of passing tests with ui, once per fault", async () => {
+    const { text, structured } = await call("cypress_run", {
+      spec: "cypress/e2e/pass.cy.js",
+      repeat: 2,
+      ui: true,
+    });
+    expect(structured.data["status"]).toBe("passed");
+    expect(text).toContain("\nui: 1 error, 0 warnings on the pages of 2 tests\n");
+    expect(text).toContain(
+      '\n  error covered #pay "Pay now": #banner is on top of 60% of it (2 tests)\n',
+    );
+    expect(structured.data["ui"]).toMatchObject({
+      trust: "untrusted",
+      checked: 2,
+      findings: [{ kind: "covered", element: "#pay", viewports: ["1000x660"] }],
+    });
+
+    const without = await call("cypress_run", { spec: "cypress/e2e/pass.cy.js" });
+    expect(without.structured.data["ui"]).toBeUndefined();
+    expect(without.text).not.toContain("ui:");
+  });
+
+  it("keeps ui when it runs the failed tests again", async () => {
+    const first = await call("cypress_run", {
+      spec: "cypress/e2e/checkout.cy.js",
+      ui: true,
+    });
+    // The page of the failure is still the failure's own.
+    expect(
+      (first.structured.data["failures"] as { page?: { url?: string } }[])[1]?.page?.url,
+    ).toBe("http://localhost:3000/login");
+    const again = await call("cypress_run", { rerunFailed: first.structured.runId });
+    expect(again.structured.data["ui"]).toMatchObject({ checked: 2 });
+  });
+
   it("passes --component for component tests", async () => {
     await call("cypress_run", { spec: "cypress/e2e/pass.cy.js", component: true });
     const [args] = runs();

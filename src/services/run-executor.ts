@@ -16,6 +16,7 @@ import {
   type RunWorkspace,
 } from "./run-workspace.js";
 import { attachPageContexts } from "./page-context.js";
+import { attachUiReport } from "./ui-report.js";
 import {
   InvalidArgumentError,
   TimeoutError,
@@ -100,7 +101,7 @@ export async function executeCypressRun(
       attempt = await runOnce(ctx, request, runId, false, config);
     } else {
       warnings.push(
-        `Cypress could not load ${config.cypressConfigFile} through the cypress-mcp wrapper (${reason}). This run needs it (repeat, testName without @cypress/grep, or a describe line), so it was not repeated with the plain config.`,
+        `Cypress could not load ${config.cypressConfigFile} through the cypress-mcp wrapper (${reason}). This run needs it (repeat, ui, testName without @cypress/grep, or a describe line), so it was not repeated with the plain config.`,
       );
     }
   }
@@ -124,7 +125,12 @@ export async function executeCypressRun(
   const raw = attempt.raw;
   const parsed = attempt.result;
   const screenshots = (await listScreenshots(workspace)).reverse();
-  const withPages = attachPageContexts(parsed, await readContexts(workspace));
+  const contexts = await readContexts(workspace);
+  const withPages = attachUiReport(
+    attachPageContexts(parsed, contexts),
+    contexts,
+    request.args.ui,
+  );
   const allWarnings = [...warnings, ...raw.warnings];
   const comparison = await ctx.history.record(withPages, request.specs, request.args);
   const enriched: CypressRunResult = {
@@ -219,6 +225,7 @@ async function runOnce(
     titles: args.titles,
     contains: args.grep,
     repeat: args.repeat,
+    ui: args.ui,
   });
 
   // Without the wrapper, @cypress/grep filters: one exact title is passed as
@@ -279,13 +286,18 @@ function canRunWithoutWrapper(args: CypressRunArgs, grep: boolean): boolean {
 }
 
 /**
- * Without the wrapper, title filters need @cypress/grep and repeat is not
- * available. Throws the error the agent can act on.
+ * Without the wrapper, title filters need @cypress/grep; repeat and the layout
+ * check are not available. Throws the error the agent can act on.
  */
 function assertRunsWithoutWrapper(args: CypressRunArgs, grep: boolean): void {
   if ((args.repeat ?? 1) > 1) {
     throw new InvalidArgumentError(
       "repeat needs failure context, which is off for this project (failureContext: false, or the wrapper config failed to load). Run the test several times instead.",
+    );
+  }
+  if (args.ui) {
+    throw new InvalidArgumentError(
+      "ui needs failure context, which is off for this project (failureContext: false, or the wrapper config failed to load). Run without ui.",
     );
   }
   if ((args.titles?.length ?? 0) > 1) {
@@ -382,7 +394,12 @@ async function recordTimedOutRun(
   };
 
   const screenshots = (await listScreenshots(workspace)).reverse();
-  const withPages = attachPageContexts(result, await readContexts(workspace));
+  const contexts = await readContexts(workspace);
+  const withPages = attachUiReport(
+    attachPageContexts(result, contexts),
+    contexts,
+    args.ui,
+  );
   const comparison = await ctx.history.record(withPages, request.specs, args);
   return ctx.stateStore.recordRun(
     request.specs[0] ?? args.spec,

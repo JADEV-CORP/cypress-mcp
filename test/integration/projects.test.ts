@@ -217,6 +217,13 @@ describe("failure context off", () => {
     expect(repeat.isError).toBe(true);
     expect(repeat.text).toContain("repeat needs failure context");
 
+    const ui = await call(client, "cypress_run", {
+      spec: "cypress/e2e/pass.cy.js",
+      ui: true,
+    });
+    expect(ui.isError).toBe(true);
+    expect(ui.text).toContain("ui needs failure context");
+
     const doctor = await call(client, "cypress_doctor", { quick: true });
     expect(doctor.text).toContain("warn Failure context: Off: failureContext is false");
   });

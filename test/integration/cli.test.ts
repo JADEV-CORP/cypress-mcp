@@ -90,6 +90,13 @@ describe("cypress-mcp run", () => {
     expect(cli(["run", "cypress/e2e/pass.cy.js", "--repeat", "99"]).status).toBe(2);
   });
 
+  it("prints the layout check with --ui and still exits 0", () => {
+    const run = cli(["run", "cypress/e2e/pass.cy.js", "--ui"]);
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain("ui: 1 error, 0 warnings on the pages of 1 test\n");
+    expect(run.stdout).toContain("run the same tests with --ui");
+  });
+
   it("runs every spec without a spec argument", () => {
     const suite = fs.mkdtempSync(path.join(os.tmpdir(), "cypress-mcp-cli-all-"));
     try {

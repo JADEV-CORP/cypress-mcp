@@ -298,6 +298,18 @@ c.unref();`,
     emit({ event: "test", title: test.title, fullTitle: test.fullTitle });
     const event = { passed: "pass", failed: "fail", pending: "pending" }[test.state];
     emit({ event, title: test.title, fullTitle: test.fullTitle, error: test.err.message });
+    // The layout check: every test ends on one page, a faulty one.
+    const ui = browserOptions.ui
+      ? {
+          url: "http://localhost:3000/",
+          viewport: "1000x660",
+          undecided: 0,
+          findings: [{ kind: "covered", severity: "error", element: "#pay", text: "Pay now", message: "#banner is on top of 60% of it" }],
+        }
+      : undefined;
+    if (ui && test.state === "passed" && runDir) {
+      fs.appendFileSync(path.join(runDir, "context.jsonl"), `${JSON.stringify({ spec, title: test.fullTitle, attempt: 0, passed: true, ui })}\n`);
+    }
     if (test.state !== "failed") continue;
 
     if (extraConfig.screenshotsFolder) {
@@ -316,7 +328,7 @@ c.unref();`,
     }
     if (wrapped && runDir) {
       const page = PAGES[test.base] ?? { url: "http://localhost:3000/", outline: "body", inventory: [], console: [], network: [], commands: [] };
-      fs.appendFileSync(path.join(runDir, "context.jsonl"), `${JSON.stringify({ spec, title: test.fullTitle, attempt: 0, ...page })}\n`);
+      fs.appendFileSync(path.join(runDir, "context.jsonl"), `${JSON.stringify({ spec, title: test.fullTitle, attempt: 0, ui, ...page })}\n`);
     }
   }
 

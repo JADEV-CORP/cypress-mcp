@@ -1,8 +1,8 @@
 // runtime/support.js runs in the browser, bundled into the spec. Here it runs
 // in a VM context with stand-ins for Mocha's globals and Cypress, to check the
 // title filter, repeat and the failure payload. The page snapshot itself is
-// checked against a real browser in test/e2e/smoke.mjs; the masking of
-// secrets is checked here, on a stand-in page.
+// checked against a real browser in test/e2e/smoke.mjs, and so is the layout
+// check (ui-check.js); the masking of secrets is checked here, on a stand-in page.
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import vm from "node:vm";
@@ -14,6 +14,16 @@ interface Registered {
   skipped?: boolean;
 }
 
+/** Cypress.automation(): the command's name and what it is given. */
+type Automation = (name: string, data: object) => Promise<unknown>;
+
+/** The browser globals of the last load(). */
+let loaded: { __cypressMcpUi?: unknown } | undefined;
+
+function rect(left: number, top: number, width: number, height: number): object {
+  return { left, top, width, height };
+}
+
 /**
  * Loads the runtime with `options` and a spec registering tests through it.
  * `app` is the app's window that cy.state("window") returns, if any.
@@ -22,11 +32,14 @@ function load(
   options: object,
   spec: (globals: Record<string, (...args: unknown[]) => unknown>) => void,
   app?: object,
+  automation: Automation = () => Promise.resolve(undefined),
 ) {
   const registered: Registered[] = [];
   const handlers: Record<string, ((...args: unknown[]) => unknown)[]> = {};
   const hooks: ((this: unknown) => void)[] = [];
   const tasks: { name: string; payload: Record<string, unknown> }[] = [];
+  /** Settles when the commands queued by the hook have run. */
+  let ended: Promise<void> = Promise.resolve();
 
   const it = Object.assign(
     (title: string) => {
@@ -50,6 +63,15 @@ function load(
     it,
     describe: describeFn,
     context: describeFn,
+    // The runner's page: the spec's own frame, then the app's.
+    top: {
+      document: {
+        querySelectorAll: () => [
+          { contentWindow: {}, getBoundingClientRect: () => rect(0, 0, 10, 10) },
+          { contentWindow: app, getBoundingClientRect: () => rect(300, 60, 1000, 660) },
+        ],
+      },
+    },
   };
   const context = vm.createContext({
     window,
@@ -60,20 +82,31 @@ function load(
         (handlers[event] ??= []).push(handler);
       },
       spec: { relative: "cypress/e2e/a.cy.js" },
+      automation,
     },
+    setTimeout,
     cy: {
       state: (key: string) => (key === "window" ? app : undefined),
       task: (name: string, payload: Record<string, unknown>) =>
         tasks.push({ name, payload }),
+      wrap: () => ({
+        then: (_options: object, run: () => Promise<unknown>) => {
+          const running = run();
+          return {
+            then: (next: (value: unknown) => void) => (ended = running.then(next)),
+          };
+        },
+      }),
     },
   });
   (context as { globalThis: unknown }).globalThis = Object.assign(context, {
     __cypressMcp: options,
   });
 
+  loaded = context;
   vm.runInContext(SOURCE, context);
   spec(window as Record<string, (...args: unknown[]) => unknown>);
-  return { registered, handlers, hooks, tasks };
+  return { registered, handlers, hooks, tasks, done: () => ended };
 }
 
 describe("runtime/support.js title filter", () => {
@@ -386,5 +419,113 @@ describe("runtime/support.js secrets", () => {
     expect(cut!.startsWith("*** word word")).toBe(true);
     expect(cut).not.toContain(HEX_TOKEN.slice(0, 12));
     expect(word).toBe(`${"x".repeat(300)}...`);
+  });
+});
+
+describe("runtime/support.js layout check", () => {
+  const TASK = { task: "cypressMcp:failureContext", ui: true };
+  const passed = { state: "passed", fullTitle: () => "A passes", currentRetry: () => 0 };
+
+  interface Tools {
+    capture: () => Promise<string | null>;
+  }
+
+  /** Ends a passing test on `app`, with `check` in place of ui-check.js. */
+  async function passOn(
+    app: ReturnType<typeof appWindow> | undefined,
+    check: (win: unknown, tools: Tools) => unknown,
+    automation?: Automation,
+  ): Promise<Record<string, unknown>> {
+    const { hooks, tasks, done } = load(TASK, () => undefined, app?.win, automation);
+    loaded!.__cypressMcpUi = { check };
+    hooks[0]!.call({ currentTest: passed });
+    await done();
+    expect(tasks).toHaveLength(1);
+    return tasks[0]!.payload;
+  }
+
+  it("sends what a passed test's page looks like, secrets masked", async () => {
+    const app = appWindow("http://localhost:3000/pay?token=abc123", []);
+    const payload = await passOn(app, () => ({
+      viewport: "1000x660",
+      findings: [
+        {
+          kind: "covered",
+          severity: "error",
+          element: `#row-${HEX_TOKEN}`,
+          text: `Key ${API_KEY}`,
+          message: "#banner is on top of 60% of it",
+        },
+      ],
+    }));
+    expect(payload).toEqual({
+      spec: "cypress/e2e/a.cy.js",
+      title: "A passes",
+      attempt: 0,
+      passed: true,
+      ui: {
+        url: "http://localhost:3000/pay?token=***",
+        viewport: "1000x660",
+        findings: [
+          {
+            kind: "covered",
+            severity: "error",
+            element: "#***",
+            text: "Key ***",
+            message: "#banner is on top of 60% of it",
+          },
+        ],
+      },
+    });
+  });
+
+  it("says when there was no page, or when the check broke", async () => {
+    const unused = (): object => ({ findings: [] });
+    expect((await passOn(undefined, unused))["ui"]).toEqual({ skipped: "no page" });
+    expect((await passOn(appWindow("about:blank", []), unused))["ui"]).toEqual({
+      skipped: "no page",
+    });
+    const broken = await passOn(appWindow("http://localhost:3000/", []), () => {
+      throw new Error("no layout");
+    });
+    expect(broken["ui"]).toEqual({ skipped: "error", error: "no layout" });
+  });
+
+  it("does not let what the app throws during the check fail the test", async () => {
+    const app = appWindow("http://localhost:3000/", []);
+    const { hooks, handlers, done } = load(TASK, () => undefined, app.win);
+    const thrown = (): unknown => handlers["uncaught:exception"]![0]!(new Error("lazy"));
+    let during: unknown;
+    loaded!.__cypressMcpUi = {
+      check: () => {
+        during = thrown();
+        return { findings: [] };
+      },
+    };
+    expect(thrown()).toBeUndefined();
+    hooks[0]!.call({ currentTest: passed });
+    await done();
+    expect(during).toBe(false);
+    expect(thrown()).toBeUndefined();
+  });
+
+  it("gives the check a screenshot, or null where Cypress cannot take one", async () => {
+    const shots: (string | null)[] = [];
+    const check = async (_win: unknown, tools: Tools): Promise<object> => {
+      shots.push(await tools.capture());
+      return { findings: [] };
+    };
+    const app = appWindow("http://localhost:3000/", []);
+    const asked: object[] = [];
+    await passOn(app, check, (_name, data) => {
+      asked.push(data);
+      return Promise.resolve({ data: "AAAA" });
+    });
+    await passOn(app, check, () => Promise.reject(new Error("not in Firefox")));
+    expect(shots).toEqual(["data:image/png;base64,AAAA", null]);
+    // The app's frame, not the runner around it.
+    expect(asked).toMatchObject([
+      { params: { clip: { x: 300, y: 60, width: 1000, height: 660 } } },
+    ]);
   });
 });

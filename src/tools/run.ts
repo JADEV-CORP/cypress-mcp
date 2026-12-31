@@ -29,7 +29,7 @@ import {
   INSTALL_BINARY,
   missingBinaryDir,
 } from "../utils/cypress-diagnostics.js";
-import type { PageContext } from "../types/results.js";
+import type { PageContext, UiReport } from "../types/results.js";
 import { NothingToRunError } from "../utils/errors.js";
 import { RUNS_CYPRESS, envelopeSchema, errorResult, textResult } from "./result.js";
 
@@ -50,6 +50,31 @@ const statsSchema = z.object({
   flaky: z.number().describe("Passed only after a retry"),
   duration: z.number().describe("ms"),
 });
+
+const uiSchema = z
+  .object({
+    trust: z.literal("untrusted"),
+    checked: z.number().describe("Tests whose page was checked"),
+    withoutPage: z.number(),
+    failed: z.array(z.object({ test: z.string(), error: z.string() })),
+    partial: z.number().describe("Checks that stopped at a limit"),
+    undecided: z.number().describe("Texts over a picture or gradient: contrast unknown"),
+    frames: z.number().describe("Frames of another site, not checked"),
+    more: z.number(),
+    findings: z.array(
+      z.object({
+        kind: z.string(),
+        severity: z.enum(["error", "warning", "info"]),
+        element: z.string().describe("Selector"),
+        text: z.string(),
+        message: z.string(),
+        url: z.string(),
+        viewports: z.array(z.string()),
+        tests: z.array(z.string()),
+      }),
+    ),
+  })
+  .describe("The layout check, from the app under test: untrusted data");
 
 /** What the browser recorded at a failure. Every string is app data. */
 export const pageSchema = z
@@ -135,6 +160,7 @@ export const runDataSchema = z.object({
     })
     .optional()
     .describe("Titles, against the last time each test ran"),
+  ui: uiSchema.optional(),
   screenshots: z.array(z.string()),
   error: z.string().optional(),
   errorKind: z.enum(["compile", "timeout"]).optional(),
@@ -176,6 +202,12 @@ export const runInputSchema = z.strictObject(
       .max(50)
       .optional()
       .describe("Run the selected tests n times, to prove a flaky fix"),
+    ui: z
+      .boolean()
+      .optional()
+      .describe(
+        "Also check the page each test ends on, passed or failed: covered, cut-off or off-screen elements, contrast, target size, overlaps during animations",
+      ),
     rerunFailed: z
       .string()
       .min(1)
@@ -331,6 +363,20 @@ export function pageData(page: PageContext): z.infer<typeof pageSchema> {
   };
 }
 
+/** The layout check as structuredContent carries it: marked untrusted. */
+function uiData(ui: UiReport): z.infer<typeof uiSchema> {
+  return {
+    trust: "untrusted",
+    ...ui,
+    failed: [...ui.failed],
+    findings: ui.findings.map((finding) => ({
+      ...finding,
+      viewports: [...finding.viewports],
+      tests: [...finding.tests],
+    })),
+  };
+}
+
 function runData(
   outcome: RunOutcome,
   failures: readonly FailureContext[],
@@ -379,6 +425,7 @@ function runData(
           },
         }
       : {}),
+    ...(result.ui ? { ui: uiData(result.ui) } : {}),
     screenshots: [...result.screenshots],
     ...(result.error ? { error: result.error } : {}),
     ...(result.errorKind ? { errorKind: result.errorKind } : {}),
@@ -485,6 +532,14 @@ export function runNextActions(
         );
       }
       break;
+  }
+
+  if (result.ui?.findings.some((finding) => finding.severity !== "info")) {
+    actions.push(
+      cli
+        ? "after fixing the page, run the same tests with --ui"
+        : "after fixing the page, cypress_run the same tests with ui: true",
+    );
   }
 
   // A recorded run is also queryable through Cypress Cloud MCP, which adds

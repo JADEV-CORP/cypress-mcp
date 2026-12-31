@@ -24,6 +24,45 @@ export interface CypressRunResult {
   readonly warnings?: readonly string[];
   /** Against the last time each test ran; absent when nothing can be compared */
   readonly comparison?: RunComparison;
+  /** Present when the run was asked for the layout check */
+  readonly ui?: UiReport;
+}
+
+/** The layout check of the pages the tests ended on. */
+export interface UiReport {
+  /** Tests whose page was checked */
+  readonly checked: number;
+  /** Tests that never opened a page */
+  readonly withoutPage: number;
+  /** Tests whose page could not be checked, with the reason. Untrusted app data. */
+  readonly failed: readonly { readonly test: string; readonly error: string }[];
+  /** Checks that stopped at a limit, so their list may miss something */
+  readonly partial: number;
+  /** Texts over a picture or gradient the check could not measure: they need a look */
+  readonly undecided: number;
+  /** Frames of another site, not looked into */
+  readonly frames: number;
+  /** Findings beyond the limit per page */
+  readonly more: number;
+  /** Errors first, each named once with the tests that saw it. Untrusted app data. */
+  readonly findings: readonly UiFinding[];
+}
+
+export type UiSeverity = "error" | "warning" | "info";
+
+export interface UiFinding {
+  readonly kind: string;
+  readonly severity: UiSeverity;
+  /** Selector of the element */
+  readonly element: string;
+  /** What the element says, shortened */
+  readonly text: string;
+  readonly message: string;
+  readonly url: string;
+  /** Viewports it was seen at; the message is about the first */
+  readonly viewports: readonly string[];
+  /** Full titles of the tests that saw it */
+  readonly tests: readonly string[];
 }
 
 /** Full titles of tests that failed the last time they ran, or fail now. */

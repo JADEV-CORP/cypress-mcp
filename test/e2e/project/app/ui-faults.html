@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- One known fault per id, for the layout check in smoke.mjs. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Faults</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; height: 2600px; font: 16px/1.4 Arial, sans-serif; color: #111; background: #fff; }
+      .at { position: absolute; }
+      .card { width: 220px; height: 120px; padding: 12px; border: 1px solid #ccc; }
+      @keyframes pass { 50% { transform: translateX(150px); } }
+      @keyframes grow { from { width: 80px; } to { width: 200px; } }
+      @keyframes pale { from { opacity: 0; } to { opacity: 0.12; } }
+      @keyframes orbit { 50% { transform: translateX(150px); } }
+      @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+  </head>
+  <body>
+    <button id="covered" class="at" style="left: 20px; top: 20px; width: 140px; height: 44px">Save order</button>
+    <div id="promo" class="at" style="left: 90px; top: 10px; width: 120px; height: 60px; background: #fde68a">Promo</div>
+    <div id="cut-right" class="at" style="left: 260px; top: 20px; width: 120px; overflow: hidden; white-space: nowrap">Total including taxes and delivery</div>
+    <p id="pale" class="at" style="left: 420px; top: 10px; color: #bbb">Low contrast help text</p>
+    <div id="off-screen" class="at card" style="left: 1180px; top: 20px">Runs off the right side</div>
+    <a id="small" href="#a" class="at" style="left: 640px; top: 28px; width: 14px; height: 14px; font-size: 10px">x</a>
+    <a href="#b" class="at" style="left: 656px; top: 28px; width: 30px; height: 30px">y</a>
+    <div class="at" style="left: 20px; top: 140px; width: 200px; height: 50px; overflow: hidden">
+      <p id="cut-below" style="margin: 0">This paragraph is taller than the box that holds it, so the last lines are cut off for every reader.</p>
+    </div>
+    <div class="at card" style="left: 260px; top: 140px">A</div>
+    <div id="misaligned" class="at card" style="left: 500px; top: 143px">B, three pixels lower</div>
+    <div class="at card" style="left: 740px; top: 140px">C</div>
+    <p id="under-text" class="at" style="left: 20px; top: 300px; width: 200px; margin: 0">First label text here</p>
+    <p class="at" style="left: 60px; top: 308px; width: 200px; margin: 0">Second label over it</p>
+    <img id="stretched" class="at" style="left: 300px; top: 300px; width: 200px; height: 60px" alt="logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAIAAAAC64paAAAAGElEQVR4nGMIpQAwjGoe1TyqeVTzwGoGAKM/joBUzIONAAAAAElFTkSuQmCC" />
+    <img id="missing" class="at" style="left: 540px; top: 300px; width: 60px; height: 60px" alt="chart" src="missing.png" />
+    <button id="passes-under" class="at" style="left: 20px; top: 400px; width: 120px; height: 44px; animation: pass 4s linear both">Pay now</button>
+    <div class="at" style="left: 200px; top: 400px; width: 140px; height: 44px; z-index: 2; background: #dbeafe">Card ending 4242</div>
+    <div id="grows" class="at" style="left: 420px; top: 400px; height: 44px; background: #eee; animation: grow 4s both">Bar</div>
+    <p id="never-readable" class="at" style="left: 700px; top: 390px; animation: pale 4s both">Never gets readable</p>
+    <i class="at" style="left: 900px; top: 400px; width: 20px; height: 20px; border: 2px solid; animation: spin 1s linear infinite"></i>
+    <p id="pale-on-picture" class="at" style="left: 20px; top: 500px; width: 200px; height: 60px; margin: 0; padding: 8px; background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGN4+Ow1VsQwtCQAZDWsgaKgImUAAAAASUVORK5CYII=); color: #fff">White on a light picture</p>
+    <p id="pale-on-gradient" class="at" style="left: 260px; top: 500px; width: 200px; height: 60px; margin: 0; padding: 8px; background: linear-gradient(#ddd, #eee); color: #999">Grey on a light gradient</p>
+    <div id="widget" class="at" style="left: 500px; top: 500px; width: 200px; height: 60px"></div>
+    <iframe id="frame" title="Payment" class="at" style="left: 740px; top: 500px; width: 260px; height: 80px; border: 0" srcdoc="<body style='margin:0;background:#fff;font:16px Arial'><p id='pale-in-frame' style='color:#bbb'>Pale in a frame</p></body>"></iframe>
+    <button id="under-orbit" class="at" style="left: 200px; top: 600px; width: 120px; height: 44px">Continue</button>
+    <div class="at" style="left: 20px; top: 600px; width: 100px; height: 44px; background: #fecaca; animation: orbit 3s linear infinite"></div>
+    <button id="under-script" class="at" style="left: 600px; top: 600px; width: 120px; height: 44px">Send</button>
+    <div id="moved-by-script" class="at" style="left: 420px; top: 600px; width: 100px; height: 44px; background: #bbf7d0"></div>
+    <p id="under-sticker" class="at" style="left: 800px; top: 610px; margin: 0">Price per night</p>
+    <div id="sticker" class="at" style="left: 790px; top: 600px; width: 90px; height: 44px; background: #b91c1c; pointer-events: none"></div>
+    <p id="never-appears" style="position: relative; margin: 0; padding-top: 700px; width: 200px; opacity: 0">Waits for a class that no script adds</p>
+    <script>
+      document.getElementById("widget").attachShadow({ mode: "open" }).innerHTML =
+        '<p id="pale-in-shadow" style="margin: 0; color: #bbb">Pale in a shadow root</p>';
+      // Moves the way GSAP does: a style written on every frame, there and back.
+      const box = document.getElementById("moved-by-script");
+      const start = performance.now();
+      requestAnimationFrame(function move(now) {
+        const part = Math.min(1, (now - start) / 1500);
+        box.style.transform = `translateX(${Math.sin(part * Math.PI) * 200}px)`;
+        if (part < 1) requestAnimationFrame(move);
+      });
+    </script>
+    <!-- Far below the first screen. -->
+    <button id="covered-below" class="at" style="left: 20px; top: 2200px; width: 160px; height: 44px">Confirm</button>
+    <div class="at" style="left: 10px; top: 2190px; width: 100px; height: 60px; background: #fde68a">Notice</div>
+    <p id="pale-below" class="at" style="left: 300px; top: 2200px; color: #bbb">Pale footer text</p>
+  </body>
+</html>
