@@ -205,6 +205,57 @@ describe("runtime/support.js failure payload", () => {
       ],
     });
   });
+
+  /** The failedSelector of a test whose last command fails, after `before`. */
+  function failedSelector(before: { name: string; message: string }[]): unknown {
+    const { handlers, hooks, tasks } = load(
+      { task: "cypressMcp:failureContext" },
+      () => undefined,
+    );
+    handlers["test:before:run"]![0]!();
+    before.forEach((command, i) =>
+      handlers["log:added"]![0]!({
+        id: String(i),
+        instrument: "command",
+        state: "passed",
+        ...command,
+      }),
+    );
+    handlers["log:changed"]![0]!({ id: String(before.length - 1), state: "failed" });
+    hooks[0]!.call({
+      currentTest: { state: "failed", fullTitle: () => "A fails", currentRetry: () => 0 },
+    });
+    return tasks[0]!.payload["failedSelector"];
+  }
+
+  it("takes the selector of the cy.get that an action or traversal chains off", () => {
+    expect(
+      failedSelector([
+        { name: "get", message: "ul li" },
+        { name: "first", message: "" },
+        { name: "click", message: "" },
+      ]),
+    ).toBe("ul li");
+  });
+
+  it.each(["contains", "getByText", "getByLabelText", "getByRole", "findByText"])(
+    "names no earlier cy.get selector when %s is what failed",
+    (query) => {
+      expect(
+        failedSelector([
+          { name: "get", message: "form" },
+          { name: query, message: "Save" },
+        ]),
+      ).toBeNull();
+      expect(
+        failedSelector([
+          { name: "get", message: "form" },
+          { name: query, message: "Save" },
+          { name: "click", message: "" },
+        ]),
+      ).toBeNull();
+    },
+  );
 });
 
 // ---- secrets ---------------------------------------------------------------

@@ -345,7 +345,17 @@
     return null;
   }
 
-  /** The selector of the failed command, or of the last cy.get/find before it. */
+  /**
+   * Queries that find elements by text, label or role, not by a CSS selector:
+   * cy.contains, cy.getByText and the like (built in since Cypress 16.7), and
+   * Testing Library's findByText and the like.
+   */
+  var TEXT_QUERY = /^(contains|(get|find|query)(All)?By[A-Z]\w*)$/;
+
+  /**
+   * The selector of the failed command, or of the last cy.get/find before it.
+   * None when a text query comes first: an earlier cy.get only scoped it.
+   */
   function selectorOf(command) {
     var candidates = [];
     if (command) candidates.push(command);
@@ -353,6 +363,7 @@
       candidates.push(state.commands[i]);
     for (var j = 0; j < candidates.length; j++) {
       var c = candidates[j];
+      if (TEXT_QUERY.test(c.name)) return null;
       if (
         (c.name === "get" || c.name === "find") &&
         c.message &&

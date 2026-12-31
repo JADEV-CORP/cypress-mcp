@@ -299,6 +299,23 @@ try {
     assert.ok(shot.content.some((item) => item.type === "resource_link"));
   });
 
+  await check("a failing text query names no earlier cy.get as its selector", async () => {
+    const file = path.join(project, "cypress/e2e/text-query.cy.js");
+    fs.writeFileSync(
+      file,
+      `describe("Text", () => {\n  it("finds", () => {\n    cy.visit("app/shop.html");\n    cy.get("body").contains("No such text", { timeout: 1000 });\n  });\n});\n`,
+    );
+    try {
+      const run = await call("cypress_run", { spec: "cypress/e2e/text-query.cy.js" });
+      const page = run.data.failures[0].page;
+      assert.notEqual(page.failedSelector, "body", run.text);
+      assert.equal(page.matches, undefined, run.text);
+      assert.match(page.outline, /login-btn/, page.outline);
+    } finally {
+      fs.rmSync(file, { force: true });
+    }
+  });
+
   await check("several specs, file:line and repeat, each in one Cypress launch", async () => {
     const both = await call("cypress_run", { spec: [spec, "cypress/e2e/context.cy.js"] });
     assert.equal(both.data.specs.length, 2, both.text);
