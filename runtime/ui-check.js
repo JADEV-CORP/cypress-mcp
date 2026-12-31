@@ -47,6 +47,9 @@
   };
   /** Pause for the page to notice a scroll or a script to move something. */
   var TICK_MS = 50;
+  /** One is not enough: what moves there and back hardly moves at the turn. */
+  var QUIET_TICKS = 2;
+  var BY_SCRIPT = ", while a script moves it";
   /** Moments of the animations looked at, besides their end. */
   var MOTION_STEPS = 8;
   /** WCAG 2.2, 2.5.8 Target Size (Minimum). */
@@ -245,37 +248,44 @@
   /**
    * Waits until the page is still. The browser's own animations do not count:
    * they are moved by hand later. What a script moves (GSAP, a spring, a
-   * carousel) cannot be, so it is watched while it plays.
+   * carousel) cannot be, so it is watched while it plays. What still moves when
+   * the wait is over is kept in page.moving: where it is now means nothing.
    */
   async function settle(page) {
     var end = performance.now() + LIMITS.settleMs;
     var before = positions(page);
     var seen = new Map();
     var moved = false;
-    while (performance.now() < end) {
+    var quiet = 0;
+    while (quiet < QUIET_TICKS && performance.now() < end) {
       await drawn(page);
       var now = positions(page);
-      if (now === before) break;
-      moved = true;
+      var moving = changed(before, now);
       before = now;
+      quiet = moving.size === 0 ? quiet + 1 : 0;
+      if (quiet > 0) continue;
+      moved = true;
+      page.moving = moving;
       coveredNow(page).forEach(function (cover, el) {
         if (!seen.has(el)) seen.set(el, cover);
       });
     }
+    if (quiet === QUIET_TICKS) page.moving = new Set();
     if (!moved) return;
     var settled = coveredNow(page);
     seen.forEach(function (cover, el) {
       // A splash screen or a toast that is gone was not in the way for long.
-      if (settled.has(el) || !el.isConnected || !cover.el.isConnected) return;
-      reportCovered(
-        page,
-        { el: el },
-        cover,
-        "covered-in-motion",
-        "warning",
-        ", while a script moves it",
-      );
+      if (!el.isConnected || !cover.el.isConnected) return;
+      if (settled.has(el) && !inMotion(page, el, settled.get(el))) return;
+      reportCovered(page, { el: el }, cover, "covered-in-motion", "warning", BY_SCRIPT);
     });
+  }
+
+  /** Whether a script was still moving an element, or what covers it, at the end. */
+  function inMotion(page, el, cover) {
+    for (var n = el; n; n = parentOf(n)) if (page.moving.has(n)) return true;
+    for (var c = cover.el; c; c = parentOf(c)) if (page.moving.has(c)) return true;
+    return false;
   }
 
   /** coveredInView outside measure(). */
@@ -295,15 +305,28 @@
         return animation.effect.target;
       }),
     );
-    var parts = [];
+    var places = new Map();
     collect(page).forEach(function (item) {
       if (item.rect.bottom <= 0 || item.rect.top >= page.height) return;
       for (var n = item.el; n; n = parentOf(n)) if (animated.has(n)) return;
-      parts.push(
+      places.set(
+        item.el,
         round(item.rect.left) + "," + round(item.rect.top) + "," + round(item.opacity),
       );
     });
-    return parts.join(";");
+    return places;
+  }
+
+  /** What moved, appeared or went away between two looks at the page. */
+  function changed(before, now) {
+    var elements = new Set();
+    now.forEach(function (place, el) {
+      if (before.get(el) !== place) elements.add(el);
+    });
+    before.forEach(function (place, el) {
+      if (!now.has(el)) elements.add(el);
+    });
+    return elements;
   }
 
   /**
@@ -343,6 +366,8 @@
       /** Texts over a picture or gradient, for checkPictures */
       pictures: [],
       revealed: true,
+      /** What a script was still moving when settle() gave up waiting */
+      moving: new Set(),
       /** Elements with pointer-events: none, see hitEverything */
       through: new Set(),
       /** Frames of another site */
@@ -624,7 +649,8 @@
     if (img.tagName !== "IMG") return;
     var source = img.currentSrc || img.src || "";
     // An SVG without a size of its own has no natural ratio to compare.
-    if (!source || /^data:image\/svg|\.svg(?:[?#]|$)/i.test(source)) return;
+    if (!source || /^data:image\/svg/i.test(source) || /\.svg(?:[?#]|$)/i.test(source))
+      return;
     if (!img.naturalWidth) {
       if (img.complete) report(page, "broken-image", "error", img, "did not load");
       return;
@@ -797,6 +823,9 @@
       var overlay = overlayOf(page, cover.el);
       if (overlay && overlay !== item.overlay) {
         covers.set(overlay, (covers.get(overlay) || 0) + 1);
+      } else if (inMotion(page, item.el, cover)) {
+        reportCovered(page, item, cover, "covered-in-motion", "warning", BY_SCRIPT);
+        return;
       } else {
         reportCovered(page, item, cover, "covered", "error", "");
         return;

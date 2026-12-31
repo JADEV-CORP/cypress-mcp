@@ -42,7 +42,7 @@
     <p id="pale-on-picture" class="at" style="left: 20px; top: 500px; width: 200px; height: 60px; margin: 0; padding: 8px; background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGN4+Ow1VsQwtCQAZDWsgaKgImUAAAAASUVORK5CYII=); color: #fff">White on a light picture</p>
     <p id="pale-on-gradient" class="at" style="left: 260px; top: 500px; width: 200px; height: 60px; margin: 0; padding: 8px; background: linear-gradient(#ddd, #eee); color: #999">Grey on a light gradient</p>
     <div id="widget" class="at" style="left: 500px; top: 500px; width: 200px; height: 60px"></div>
-    <iframe id="frame" title="Payment" class="at" style="left: 740px; top: 500px; width: 260px; height: 80px; border: 0" srcdoc="<body style='margin:0;background:#fff;font:16px Arial'><p id='pale-in-frame' style='color:#bbb'>Pale in a frame</p></body>"></iframe>
+    <iframe id="frame" title="Payment" class="at" style="left: 740px; top: 500px; width: 220px; height: 80px; border: 0" srcdoc="<body style='margin:0;background:#fff;font:16px Arial'><p id='pale-in-frame' style='color:#bbb'>Pale in a frame</p></body>"></iframe>
     <button id="under-orbit" class="at" style="left: 200px; top: 600px; width: 120px; height: 44px">Continue</button>
     <div class="at" style="left: 20px; top: 600px; width: 100px; height: 44px; background: #fecaca; animation: orbit 3s linear infinite"></div>
     <button id="under-script" class="at" style="left: 600px; top: 600px; width: 120px; height: 44px">Send</button>
@@ -53,13 +53,14 @@
     <script>
       document.getElementById("widget").attachShadow({ mode: "open" }).innerHTML =
         '<p id="pale-in-shadow" style="margin: 0; color: #bbb">Pale in a shadow root</p>';
-      // Moves the way GSAP does: a style written on every frame, there and back.
+      // Moves the way GSAP does: a style written on every frame, there and back. It never
+      // stops, so the button is only passed over, wherever the check finds the box.
       const box = document.getElementById("moved-by-script");
       const start = performance.now();
       requestAnimationFrame(function move(now) {
-        const part = Math.min(1, (now - start) / 1500);
-        box.style.transform = `translateX(${Math.sin(part * Math.PI) * 200}px)`;
-        if (part < 1) requestAnimationFrame(move);
+        const part = (now - start) / 1500;
+        box.style.transform = `translateX(${Math.abs(Math.sin(part * Math.PI)) * 200}px)`;
+        requestAnimationFrame(move);
       });
     </script>
     <!-- Far below the first screen. -->
