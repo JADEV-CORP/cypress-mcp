@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- Correct pages that a naive check gets wrong: the layout check must stay silent. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fine</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; height: 2600px; font: 16px/1.4 Arial, sans-serif; color: #111; background: #fff; }
+      header { position: sticky; top: 0; z-index: 5; height: 60px; padding: 16px; background: #fff; border-bottom: 1px solid #ccc; }
+      .at { position: absolute; }
+      .card { width: 220px; height: 120px; padding: 12px; border: 1px solid #ccc; }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+      .cover::after { content: ""; position: absolute; inset: 0; }
+      @keyframes marquee { to { transform: translateY(-50%); } }
+      @keyframes sway { 50% { transform: translateX(60px); } }
+      @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+      .on-scroll { animation: appear linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
+      .reveal { opacity: 0; transition: opacity 0.3s; }
+      .reveal.shown { opacity: 1; }
+      @keyframes enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    </style>
+  </head>
+  <body>
+    <header>Shop</header>
+    <a class="at" href="#main" style="left: -9999px; top: 0">Skip to content</a>
+    <div class="at card" style="left: 20px; top: 100px">
+      <span class="at" style="right: -8px; top: -8px; padding: 2px 8px; border-radius: 12px; background: #b91c1c; color: #fff">3</span>
+      Badge on a card
+    </div>
+    <div class="at" style="left: 300px; top: 100px; width: 200px; height: 60px; overflow-x: auto; white-space: nowrap">A scrollable row that is much longer than its box on purpose</div>
+    <div class="at" style="left: 540px; top: 100px; width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">Declared ellipsis with a full title</div>
+    <label class="at" style="left: 700px; top: 100px; height: 44px; padding: 10px"><input type="checkbox" /> Accept terms</label>
+    <!-- Ends while this still fades in. -->
+    <div class="at" style="left: 20px; top: 260px; width: 200px; height: 60px; animation: enter 6s both">Fades in</div>
+    <p class="at" style="left: 300px; top: 240px; width: 500px">An inline <a href="#a">link</a> in a sentence.</p>
+    <!-- The link covers the card and hides nothing. -->
+    <div class="at card" style="left: 20px; top: 360px"><a class="cover" href="#card">Open</a><p>Text of the card</p></div>
+    <button class="at" style="left: 300px; top: 360px; height: 44px"><span class="sr-only">Close the panel for good</span>Close</button>
+    <div class="at" style="left: 540px; top: 360px; width: 200px; height: 80px; padding: 12px; background: linear-gradient(#0f172a, #1e293b); color: #fff">White on a dark gradient</div>
+    <button class="at" disabled style="left: 800px; top: 360px; height: 44px">Not yet</button>
+    <img class="at" alt="cover" style="left: 20px; top: 520px; width: 200px; height: 60px; object-fit: cover" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAIAAAAC64paAAAAGElEQVR4nGMIpQAwjGoe1TyqeVTzwGoGAKM/joBUzIONAAAAAElFTkSuQmCC" />
+    <div class="at" style="left: 300px; top: 520px; opacity: 0.9; background: #111; color: #fff; padding: 12px">Slightly faded, still readable</div>
+    <details class="at" style="left: 540px; top: 520px"><summary style="padding: 8px">More</summary><p style="color: #ccc">Closed</p></details>
+    <!-- The button sits in the padding the field keeps free for it. -->
+    <div class="at" style="left: 20px; top: 640px; width: 300px">
+      <input aria-label="Email" style="width: 300px; height: 48px; padding: 0 110px 0 12px" />
+      <button style="position: absolute; right: 4px; top: 4px; width: 100px; height: 40px">Subscribe</button>
+    </div>
+    <div class="at" style="left: 400px; top: 640px; width: 200px; height: 70px; overflow: hidden">
+      <div style="animation: marquee 9s linear infinite"><p>One review</p><p>Two reviews</p><p>Three reviews</p><p>Four reviews</p></div>
+    </div>
+    <!-- More items than scroll steps: they must not use one each. -->
+    <nav style="position: fixed; left: 0; bottom: 0; width: 100%; height: 60px; background: #111; color: #fff">
+      <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span><span>22</span><span>23</span><span>24</span><span>25</span><span>26</span><span>27</span><span>28</span><span>29</span><span>30</span><span>31</span><span>32</span><span>33</span><span>34</span><span>35</span><span>36</span><span>37</span><span>38</span><span>39</span><span>40</span><span>41</span><span>42</span>
+    </nav>
+    <p class="at" style="left: 800px; top: 440px; width: 200px; height: 60px; margin: 0; padding: 8px; background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGMQkdPFihiGlgQAQg8XwV59JNsAAAAASUVORK5CYII=); color: #fff">White on a dark picture</p>
+    <div id="widget" class="at" style="left: 860px; top: 100px; width: 140px"><span>Slotted text</span></div>
+    <iframe title="Map" class="at" style="left: 1020px; top: 100px; width: 200px; height: 80px; border: 0" srcdoc="<body style='margin:0;background:#fff;font:16px Arial'><p>Readable in a frame</p></body>"></iframe>
+    <div class="at" style="left: 640px; top: 520px; width: 60px; height: 40px; background: #dbeafe; animation: sway 3s linear infinite"></div>
+    <div id="moved-by-script" class="at" style="left: 1020px; top: 260px; width: 60px; height: 40px; background: #dcfce7"></div>
+    <!-- A faint line that crosses a heading where it is transparent. -->
+    <p class="at" style="left: 1020px; top: 440px; margin: 0; width: 200px; text-align: center">Simple process</p>
+    <div class="at" style="left: 1120px; top: 430px; width: 2px; height: 160px; background: linear-gradient(transparent, rgba(254, 116, 4, 0.3), transparent)"></div>
+    <!-- Under the fixed bar until the page is scrolled. -->
+    <p class="at" style="left: 700px; top: 750px; margin: 0; padding: 8px; background: linear-gradient(#0f172a, #1e293b); color: #fff; opacity: 0.9">Behind the bar at first</p>
+    <p class="at on-scroll" style="left: 400px; top: 2200px; position: absolute">Follows the scroll position</p>
+    <div class="on-scroll" style="position: relative; top: 1300px; width: 300px">Follows it in the flow</div>
+    <!-- Slowly fades in when scrolled to, over a gradient of its own. -->
+    <p class="reveal" style="position: relative; top: 1400px; width: 300px; padding: 8px; background: linear-gradient(#0f172a, #1e293b); color: #fff; transition-duration: 3s">Dark once it has appeared</p>
+    <!-- Clicks go through these: a fade above the bar, a texture, a floating label. -->
+    <p class="at" style="left: 1020px; top: 690px; margin: 0; padding: 8px; background: linear-gradient(#0f172a, #1e293b); color: #fff">Under the fade at first</p>
+    <div style="position: fixed; left: 0; bottom: 60px; width: 100%; height: 60px; pointer-events: none; background: linear-gradient(transparent, #fff)"></div>
+    <div style="position: fixed; inset: 0; pointer-events: none; opacity: 0.1; background: repeating-linear-gradient(#fff, #eee 4px)"></div>
+    <div class="at" style="left: 1020px; top: 600px"><input id="city" style="width: 160px; height: 44px" /><label for="city" style="position: absolute; left: 12px; top: 10px; background: #fff; pointer-events: none">Your city</label></div>
+    <p class="at" style="left: 640px; top: 580px; margin: 0"><span aria-hidden="true" style="color: #d1aa68">★★★★★</span> 5/5</p>
+    <!-- Closed on purpose. -->
+    <div class="at" style="left: 1020px; top: 340px; opacity: 0; pointer-events: none">Closed menu</div>
+    <section class="reveal" style="position: relative; top: 1500px; width: 300px"><h2>Appears when scrolled to</h2><p>And stays.</p></section>
+    <script>
+      document.getElementById("widget").attachShadow({ mode: "open" }).innerHTML =
+        '<button style="height: 44px"><slot></slot></button>';
+      const observer = new IntersectionObserver((entries) => {
+        for (const { isIntersecting, target } of entries) {
+          if (!isIntersecting) continue;
+          target.classList.add("shown");
+          observer.unobserve(target);
+        }
+      });
+      document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
+      const box = document.getElementById("moved-by-script");
+      const start = performance.now();
+      requestAnimationFrame(function move(now) {
+        const part = Math.min(1, (now - start) / 1500);
+        box.style.transform = `translateX(${Math.sin(part * Math.PI) * 100}px)`;
+        if (part < 1) requestAnimationFrame(move);
+      });
+    </script>
+    <p class="at" style="left: 20px; top: 2300px">The end of a long page</p>
+  </body>
+</html>

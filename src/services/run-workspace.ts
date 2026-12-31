@@ -50,6 +50,8 @@ export interface WorkspaceOptions {
   readonly titles?: readonly string[];
   readonly contains?: string;
   readonly repeat?: number;
+  /** Add the layout check (runtime/ui-check.js) to the browser runtime */
+  readonly ui?: boolean;
 }
 
 /** A report file written by the reporter: Mocha's json report plus the spec. */
@@ -57,11 +59,40 @@ export interface SpecReport extends MochaJsonReport {
   readonly spec?: string;
 }
 
-/** One failed attempt, as runtime/support.js sends it through the task. */
+/** What runtime/ui-check.js found on the page a test ended on, or why it did not run. */
+export interface UiPayload {
+  /** "no page": the test never opened one. "error": the check itself failed */
+  readonly skipped?: string;
+  readonly error?: string;
+  readonly url?: string;
+  readonly viewport?: string;
+  /** Texts over a picture or gradient whose contrast the check could not tell */
+  readonly undecided?: number;
+  /** Frames of another site, which the browser lets nobody look into */
+  readonly frames?: number;
+  /** The check stopped at its time or size limit */
+  readonly partial?: boolean;
+  /** Findings left out of the list */
+  readonly more?: number;
+  readonly findings?: readonly {
+    readonly kind: string;
+    readonly severity: string;
+    readonly element: string;
+    readonly text: string;
+    readonly message: string;
+  }[];
+}
+
+/**
+ * One failed attempt, as runtime/support.js sends it through the task. With
+ * the layout check on, also one per passed test: `passed` and `ui` only.
+ */
 export interface ContextPayload {
   readonly spec?: string;
   readonly title: string;
   readonly attempt?: number;
+  readonly passed?: boolean;
+  readonly ui?: UiPayload;
   readonly url?: string | null;
   readonly pageTitle?: string | null;
   readonly failedSelector?: string | null;
@@ -110,13 +141,16 @@ export async function prepareWorkspace(
     },
     repeat: options.repeat ?? 1,
     maxOutlineChars: MAX_OUTLINE_CHARS,
+    ...(options.ui ? { ui: true } : {}),
   };
+  const sources = await Promise.all(
+    [...(options.ui ? ["ui-check.js"] : []), "support.js"].map((file) =>
+      fs.readFile(path.join(RUNTIME_DIR, file), "utf-8"),
+    ),
+  );
   await fs.writeFile(
     supportRuntime,
-    `globalThis.__cypressMcp = ${JSON.stringify(browserOptions)};\n${await fs.readFile(
-      path.join(RUNTIME_DIR, "support.js"),
-      "utf-8",
-    )}`,
+    `globalThis.__cypressMcp = ${JSON.stringify(browserOptions)};\n${sources.join("\n")}`,
   );
   // Anchors how Node and tsx read the wrapper (and .js files here): the same
   // module type as the project's config.

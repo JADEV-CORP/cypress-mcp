@@ -53,6 +53,8 @@ export interface CypressRunArgs {
   readonly titles?: readonly string[];
   /** Register each selected test this many times */
   readonly repeat?: number;
+  /** Check the layout of the page each test ends on */
+  readonly ui?: boolean;
   /** Component testing (`cypress run --component`) */
   readonly component?: boolean;
   readonly configFile?: string;

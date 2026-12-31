@@ -58,6 +58,9 @@ glob in quotes. Passing tests are omitted unless --verbose.
   --since <ref>       only the specs affected by git changes since a branch,
                       tag or commit, such as main
   --repeat <n>        run the selected tests n times (1 to 50), to prove a flaky fix
+  --ui                also check the page each test ends on: covered, cut-off
+                      or off-screen elements, contrast, target size, overlaps
+                      during animations. Findings do not change the exit code
   --component         component tests (cypress run --component)
   --verbose           list passing and pending tests too
   --browser <name>    browser from \`cypress info\` (default: the project's)
@@ -200,6 +203,7 @@ async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
     changed: { type: "boolean" },
     since: { type: "string" },
     repeat: { type: "string" },
+    ui: { type: "boolean" },
     component: { type: "boolean" },
     browser: { type: "string" },
     headed: { type: "boolean" },
@@ -278,6 +282,7 @@ async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
       rerunFailed: values.failed ? LAST_RUN : undefined,
       changed: values.since ?? (values.changed ? "HEAD" : undefined),
       repeat,
+      ui: values.ui,
       component: values.component,
       project: values.project,
       browser: values.browser,

@@ -143,6 +143,8 @@ export interface RunInput {
   project?: string;
   component?: boolean;
   repeat?: number;
+  /** Check the layout of the page each test ends on */
+  ui?: boolean;
   browser?: string;
   headed?: boolean;
   timeout?: number;
@@ -245,6 +247,7 @@ export async function prepareRun(
       grep: input.testName,
       ...(targets.titles ? { titles: targets.titles } : {}),
       ...(input.repeat !== undefined && input.repeat > 1 ? { repeat: input.repeat } : {}),
+      ...(input.ui ? { ui: true } : {}),
       ...(input.component ? { component: true } : {}),
       configFile: config.cypressConfigFile,
       cloud: toCloudArgs(input.cloud),
@@ -395,6 +398,7 @@ async function prepareRerun(
       env: input.env ?? before.env,
       ...(titles ? { titles } : {}),
       ...(input.repeat !== undefined && input.repeat > 1 ? { repeat: input.repeat } : {}),
+      ...((input.ui ?? before.ui) ? { ui: true } : {}),
       ...(component ? { component: true } : {}),
       configFile: config.cypressConfigFile,
       // Recording is asked for run by run.

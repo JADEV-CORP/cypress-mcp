@@ -25,6 +25,7 @@ export function attachPageContexts(
       .reverse()
       .find(
         (p) =>
+          !p.passed &&
           p.title === failure.fullTitle &&
           (!failure.spec || !p.spec || samePath(p.spec, failure.spec)),
       );

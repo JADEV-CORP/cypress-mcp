@@ -5,14 +5,16 @@
 // project's own support file. cypress-mcp writes it for each run with its
 // options in globalThis.__cypressMcp, set on the line above this code.
 //
-// It does three things and must never fail a test:
+// It does this and must never fail a test:
 // - runs only the tests asked for (a title, file:line) and repeats them, by
 //   wrapping describe/it the way @cypress/grep does, so neither needs the plugin;
 // - records what the app did during each test: console errors, failed
 //   requests, the Cypress command log;
 // - when a test fails, snapshots the page at the failing command (URL, a
 //   pruned DOM/ARIA outline, selectors on the page) and hands it to the
-//   cypress-mcp task in an afterEach hook.
+//   cypress-mcp task in an afterEach hook;
+// - with options.ui, runs the layout check (ui-check.js) on the page each test
+//   ends on, passed or failed, and hands over what it found the same way.
 // Credentials in what it records are masked in the browser (see secrets).
 //
 // Plain ES2018 in one IIFE: it runs in whatever browser Cypress drives and is
@@ -31,6 +33,9 @@
     commands: 25,
     inventory: 400,
   };
+  /** The layout check stops well before this by itself. */
+  var UI_CHECK_MS = 12000;
+  var SCREENSHOT_MS = 1500;
 
   installFilter(options.filter, options.repeat);
 
@@ -39,6 +44,8 @@
   }
 
   var state = freshState();
+  /** The layout check is scrolling the page. */
+  var checking = false;
 
   function freshState() {
     return { console: [], network: [], commands: [], byId: {}, snapshot: null };
@@ -55,8 +62,8 @@
     });
   });
 
-  // Returns nothing, so Cypress (and the project's own handlers) decide
-  // whether the exception fails the test.
+  // Returns nothing during a test, so Cypress (and the project's own handlers)
+  // decide whether the exception fails it.
   Cypress.on("uncaught:exception", function (err) {
     guard(function () {
       push(
@@ -65,6 +72,9 @@
         LIMITS.console,
       );
     });
+    // The test is over: what the app throws while the layout check scrolls its
+    // page is not the test's failure.
+    if (checking) return false;
   });
 
   Cypress.on("log:added", function (attrs) {
@@ -100,15 +110,22 @@
 
   afterEach(function () {
     var test = this.currentTest;
-    if (!test || test.state !== "failed") return;
+    var failed = Boolean(test) && test.state === "failed";
+    if (!test || (!failed && !options.ui)) return;
 
     var payload = null;
     guard(function () {
-      var snapshot = state.snapshot || capture(null);
       payload = {
         spec: Cypress.spec && Cypress.spec.relative,
         title: test.fullTitle(),
         attempt: typeof test.currentRetry === "function" ? test.currentRetry() : 0,
+      };
+      if (!failed) {
+        payload.passed = true;
+        return;
+      }
+      var snapshot = state.snapshot || capture(null);
+      Object.assign(payload, {
         url: snapshot.url,
         pageTitle: snapshot.pageTitle,
         failedSelector: snapshot.failedSelector,
@@ -119,12 +136,99 @@
         console: state.console,
         network: state.network,
         commands: state.commands.slice(-LIMITS.commands),
-      };
+      });
     });
-    if (payload) {
+    if (!payload) return;
+    if (!options.ui) {
       cy.task(options.task, payload, { log: false });
+      return;
     }
+    cy.wrap(null, { log: false })
+      .then({ timeout: UI_CHECK_MS + 5000 }, checkUi)
+      .then(function (ui) {
+        payload.ui = ui;
+        cy.task(options.task, payload, { log: false });
+      });
   });
+
+  /**
+   * The layout check of the page the test ended on. Says so when there was
+   * nothing to check: silence would read as a page without faults. Always
+   * resolves, so it cannot fail the test.
+   */
+  async function checkUi() {
+    var win = autWindow();
+    checking = true;
+    try {
+      var href = win ? String(win.location.href) : "about:blank";
+      if (href === "about:blank" || !win.document.body) return { skipped: "no page" };
+      var result = await within(
+        UI_CHECK_MS,
+        globalThis.__cypressMcpUi.check(win, {
+          capture: function () {
+            return screenshot(win);
+          },
+        }),
+      );
+      if (!result) throw new Error("the check did not end in time");
+      result.url = maskUrl(href);
+      result.findings.forEach(function (finding) {
+        finding.element = scrub(finding.element, LIMITS.message);
+        finding.text = scrub(finding.text, LIMITS.text);
+        finding.message = scrub(finding.message, LIMITS.message);
+      });
+      return result;
+    } catch (err) {
+      return { skipped: "error", error: scrub(messageOf(err), LIMITS.message) };
+    } finally {
+      checking = false;
+    }
+  }
+
+  /**
+   * The app's viewport as an image URL, for the colours behind a text. It
+   * stays in the browser. Null where Cypress has no debugger protocol (Firefox).
+   */
+  async function screenshot(win) {
+    try {
+      // Cypress hides win.frameElement from the app, so from here too.
+      var frame = Array.from(window.top.document.querySelectorAll("iframe"))
+        .find(function (el) {
+          return el.contentWindow === win;
+        })
+        .getBoundingClientRect();
+      var image = await within(
+        SCREENSHOT_MS,
+        Cypress.automation("remote:debugger:protocol", {
+          command: "Page.captureScreenshot",
+          params: {
+            format: "png",
+            optimizeForSpeed: true,
+            clip: {
+              x: frame.left,
+              y: frame.top,
+              width: frame.width,
+              height: frame.height,
+              scale: 1,
+            },
+          },
+        }),
+      );
+      return image && image.data ? "data:image/png;base64," + image.data : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** What the promise resolves with, or undefined when it takes longer than ms. */
+  function within(ms, promise) {
+    return Promise.race([
+      promise,
+      new Promise(function (resolve) {
+        setTimeout(resolve, ms);
+      }),
+    ]);
+  }
 
   // ---- page snapshot -----------------------------------------------------
 

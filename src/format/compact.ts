@@ -14,6 +14,7 @@ import { CYPRESS_OUTPUT_LABEL } from "../utils/cypress-diagnostics.js";
 import { normalizePath } from "../utils/paths.js";
 import { displayPath } from "../services/projects.js";
 import { fence, INLINE_OUTLINE_CHARS, pageDetail, pageSummary } from "./page.js";
+import { uiLines } from "./ui.js";
 
 /** Outline in the page view: what the browser kept, about 3,000 tokens. */
 const MAX_PAGE_OUTLINE_CHARS = 12_000;
@@ -181,6 +182,8 @@ export function renderRun(
   if (result.comparison) lines.push(...comparisonLines(result.comparison));
 
   lines.push(...failureLines(failures, record, options.displayRoot, options.cli));
+
+  if (result.ui) lines.push(...uiLines(result.ui, options.cli));
 
   const flaky = result.tests.filter((test) => test.flaky);
   if (flaky.length > 0 && !options.verbose) {

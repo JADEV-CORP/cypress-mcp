@@ -79,6 +79,8 @@ describe("attachPageContexts", () => {
         matches: 0,
         inventory: ["#y"],
       },
+      // The layout check of a passed test with the same title has no page.
+      { spec: "a.cy.js", title: "A t", passed: true, ui: { findings: [] } },
     ]);
     expect(attached.failures[0]?.page).toMatchObject({
       url: "http://last",
