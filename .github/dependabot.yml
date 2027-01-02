@@ -11,6 +11,9 @@ updates:
       # Types must match the lowest supported Node (engines: >=22.12).
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # typescript-eslint supports TypeScript below 6.1. Remove once it accepts 7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "fix(deps)"
       prefix-development: "chore(deps)"
